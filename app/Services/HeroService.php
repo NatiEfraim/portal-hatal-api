@@ -23,6 +23,9 @@ class HeroService
         try {
 
             $hero = Hero::find(1);
+            if (!$hero) {
+                return HttpStatusEnum::ERROR;
+            }
             return new HeroResource($hero);
         } catch (\Exception $e) {
             Log::error($e->getMessage());
@@ -33,18 +36,24 @@ class HeroService
     {
         try {
             $hero = Hero::where("uuid", $uuid)->first();
+            Log::info('hero...', ['hero' => $hero]);
 
             if (!$hero) {
                 return HttpStatusEnum::NOT_FOUND;
             }
             DB::beginTransaction();
-            if ($request->has('image')) {
+            Log::info('hero...');
+
+            if ($request->hasFile('image')) {
+                Log::info('image...', ['image' => $request->hasFile('image')]);
                 $associatedImageId = $hero->image_id;
-                $this->ImageService->updateImage($associatedImageId, $request->image);
+                Log::info('associatedImageId...', ['associatedImageId' => $associatedImageId]);
+                $this->ImageService->updateImage($associatedImageId, $request->file('image'));
             }
-            if ($request->has('full_name')) {
+            if ($request->filled('full_name')) {
                 $hero->full_name = $request->full_name;
             }
+            Log::info('hero...', ['hero' => $hero]);
             $hero->save();
             DB::commit();
             return Response::HTTP_OK;
