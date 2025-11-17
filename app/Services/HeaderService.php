@@ -5,13 +5,16 @@ namespace App\Services;
 use App\Enums\HttpStatusEnum;
 use App\Models\Header;
 use App\Models\Image;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class HeaderService
 {
-    public function __construct(private ImageService $ImageService) {}
+    public function __construct(private ImageService $ImageService)
+    {
+    }
     public function getSettings()
     {
         try {
@@ -22,7 +25,13 @@ class HeaderService
                 $headerIcons = $settingsContent->icons;
                 foreach ($headerIcons as $icon) {
                     $image = Image::find($icon['id']);
-                    $icons[] = ["id" => $image->id, "position" => $icon['position'], "image" => $image->image_path ? config('filesystems.storage_path') . $image->image_path : null];
+                    $icons[] = [
+                        "id" => $image->id,
+                        "position" => $icon['position'],
+                        "image" => $image->image_path
+                            ? Storage::disk(config('filesystems.storage_service'))->url($image->image_path)
+                            : null
+                    ];
                 }
                 usort($icons, function ($a, $b) {
                     return $a['position'] <=> $b['position'];
@@ -42,11 +51,12 @@ class HeaderService
         try {
             DB::beginTransaction();
             $headerSettings = Header::find(1);
-            $existingIcons = $headerSettings->icons;
+            if (!$headerSettings)
+                return HttpStatusEnum::NOT_FOUND;
+            $existingIcons = $headerSettings->icons ?? [];
             if (!is_null($description)) {
                 $headerSettings->update(['description' => $description]);
             }
-            $isFound = false;
             foreach ($icons as $icon) {
                 $isFound = false;
                 foreach ($existingIcons as $index => $existingIcon) {
@@ -62,7 +72,23 @@ class HeaderService
             $headerSettings->icons = $existingIcons;
             $headerSettings->save();
             DB::commit();
-            return Response::HTTP_OK;
+            $iconsWithUrl = [];
+            foreach ($existingIcons as $icon) {
+                $image = Image::find($icon['id']);
+                if ($image) {
+                    $iconsWithUrl[] = [
+                        "id" => $image->id,
+                        "position" => $icon['position'],
+                        "image" => $image->image_path
+                            ? Storage::disk(config('filesystems.storage_service'))->url($image->image_path)
+                            : null
+                    ];
+                }
+            }
+            return [
+                "icons" => $iconsWithUrl,
+                "description" => $headerSettings->description
+            ];
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error($e->getMessage());
@@ -104,24 +130,26 @@ class HeaderService
     public function upload(array $icons)
     {
         try {
-            if (!count($icons)) {
+            if (empty($icons['icons'])) {
                 return HttpStatusEnum::BAD_REQUEST;
             }
             $uploadedImages = [];
             $headerSettings = Header::find(1);
+            if (!$headerSettings) {
+                return HttpStatusEnum::NOT_FOUND;
+            }
             $updatedIcons = [];
-            $existingIcons = $headerSettings['icons'];
-            foreach ($icons as $icon) {
+            $existingIcons = $headerSettings->icons ?? [];
+            foreach ($icons['icons'] as $icon) {
                 $image = $this->ImageService->uploadImage($icon['image']);
                 $uploadedImages[] = $image;
                 $updatedIcons[] = ['id' => $image->id, 'position' => $icon['position']];
             }
-
             $mergedIcons = array_merge($existingIcons, $updatedIcons);
             $headerSettings->update(["icons" => $mergedIcons]);
             return Response::HTTP_CREATED;
         } catch (\Exception $e) {
-            Log::error($e->getMessage());
+            Log::error('Upload failed', ['message' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);
             foreach ($uploadedImages as $image) {
                 $this->ImageService->deleteImage($image->image_name);
             }

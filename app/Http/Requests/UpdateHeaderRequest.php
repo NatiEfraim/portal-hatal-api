@@ -25,8 +25,8 @@ class UpdateHeaderRequest extends FormRequest
         return [
             'icons' => 'nullable|array',
             'description' => 'nullable|string',
-            'icons.*.position' => 'required|integer',
-            'icons.*.id' => 'required|integer',
+            'icons.*.position' => 'required_with:icons|integer',
+            'icons.*.id' => 'required_with:icons|integer',
         ];
     }
 
@@ -55,4 +55,20 @@ class UpdateHeaderRequest extends FormRequest
             'description.string' => 'התת כותרת אינה בפורמט הנכון',
         ];
     }
+    protected function prepareForValidation()
+    {
+        if ($this->has('icons')) {
+
+            $raw = $this->input('icons');
+            if (is_string($raw)) {
+
+                $decoded = json_decode($raw, true);
+
+                if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+                    $this->merge(['icons' => $decoded]);
+                }
+            }
+        }
+    }
+
 }

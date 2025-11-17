@@ -18,7 +18,10 @@ class ImageService
         try {
             $extension = $image->getClientOriginalExtension();
             $randomFileName = uniqid() . '_' . Str::random(10) . '.' . $extension;
-            $imagePath = $image->storeAs(self::STORAGE_DIR, $randomFileName, config('filesystems.storage_service'));
+            $diskName = config('filesystems.storage_service', 'minio');
+            $imagePath = self::STORAGE_DIR . '/' . $randomFileName;
+            Storage::disk(name: $diskName)->put($imagePath, contents: file_get_contents($image->getPathname()));
+
             return Image::create([
                 'image_name' => $randomFileName,
                 'image_path' => $imagePath,
