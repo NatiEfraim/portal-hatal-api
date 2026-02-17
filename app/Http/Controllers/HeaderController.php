@@ -104,7 +104,7 @@ class HeaderController extends Controller
                 HttpStatusEnum::NOT_FOUND => response()->json(["message" => ResponseMessages::IMAGE_NOT_FOUND], Response::HTTP_NOT_FOUND),
             };
         }
-        return response()->json(["message" => ResponseMessages::SUCCESS_ACTION], Response::HTTP_OK);
+        return response()->json(["message" => ResponseMessages::SUCCESS_ACTION, "data" => $result], Response::HTTP_OK);
     }
     /**
      * @OA\Delete(

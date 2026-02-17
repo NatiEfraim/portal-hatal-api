@@ -9,10 +9,16 @@ use App\Http\Requests\UuidsArrayRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use App\Http\Requests\StoreAdminRequest;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+
 
 class UserController extends Controller
 {
-    public function __construct(private UserService $UserService) {}
+    public function __construct(private UserService $UserService)
+    {
+    }
     /**
      * @OA\Get(
      *      path="/api/user",
@@ -78,6 +84,36 @@ class UserController extends Controller
             'message' => ResponseMessages::SUCCESS_ACTION,
             'data' => $result,
         ], Response::HTTP_OK);
+    }
+
+
+    public function testFunction()
+    {
+        try {
+
+            $diskName = config('filesystems.storage_service');
+            $testContent = 'MinIO connection test at ' . now();
+            $testFilePath = 'test/minio_test_' . now()->format('Y_m_d_H_i_s') . '.txt';
+            Storage::disk(name: $diskName)->put($testFilePath, contents: $testContent);
+            if (Storage::disk($diskName)->exists($testFilePath)) {
+                Log::info('✅ MinIO test file uploaded successfully.', ['path' => $testFilePath]);
+                return response()->json([
+                    'success' => true,
+                    'message' => 'MinIO connection successful!',
+                    'path' => $testFilePath
+                ]);
+            } else {
+                Log::error('❌ MinIO test file upload failed.');
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Upload failed — file not found after put()'
+                ], 500);
+            }
+        } catch (\Exception $e) {
+            Log::error($e->getMessage());
+
+            return response()->json(['status' => HttpStatusEnum::ERROR->name], 500);
+        }
     }
     /**
      * @OA\Post(

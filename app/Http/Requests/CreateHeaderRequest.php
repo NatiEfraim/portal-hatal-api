@@ -22,8 +22,9 @@ class CreateHeaderRequest extends FormRequest
     public function rules(): array
     {
         return [
-            '*.image' => 'required|max:10248',
-            '*.position' => 'required|integer',
+            'icons' => 'required|array|min:1',
+            'icons.*.image' => 'required|file|max:10248',
+            'icons.*.position' => 'required|integer',
         ];
     }
     /**
@@ -61,4 +62,20 @@ class CreateHeaderRequest extends FormRequest
             '*.position.integer' => 'מיקום התמונה אינה בפורמט הנכון',
         ];
     }
+    protected function prepareForValidation()
+    {
+        $icons = [];
+        foreach ($this->all() as $key => $value) {
+            if (is_numeric($key)) {
+                $icons[] = $value;
+            }
+        }
+
+        if (!empty($icons)) {
+            $this->merge([
+                'icons' => $icons
+            ]);
+        }
+    }
+
 }

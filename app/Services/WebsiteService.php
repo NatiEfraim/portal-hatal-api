@@ -52,7 +52,7 @@ class WebsiteService
         } catch (\Exception $e) {
             DB::rollBack();
             foreach ($uploadedImages as $image) {
-                $this->ImageService->deleteImage($image->image_name);
+                $this->ImageService->deleteImage($image?->image_name);
             }
             Log::error($e->getMessage());
             return HttpStatusEnum::ERROR;
@@ -74,7 +74,7 @@ class WebsiteService
             DB::beginTransaction();
 
             foreach ($websites as $website) {
-                $website->delete();
+                $website->destroy($website->id);
             }
             $allWebsites = Website::orderBy('position')->get();
             foreach ($allWebsites as $index => $website) {
