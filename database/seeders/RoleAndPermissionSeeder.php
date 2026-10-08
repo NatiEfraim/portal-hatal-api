@@ -7,18 +7,26 @@ use App\Enums\Role as EnumsRole;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\PermissionRegistrar;
 
 class RoleAndPermissionSeeder extends Seeder
 {
     public function run()
     {
-        $adminRoleApi = Role::create(['name' => EnumsRole::ADMIN, "display_name" => "מנהל מערכת"]);
-        $userRoleApi = Role::create(['name' => EnumsRole::USER, "display_name" => "משתמש רגיל"]);
+        // firstOrCreate: safe to run after the migrations (the archive-viewer migration already
+        // creates "view_website") and safe to run more than once
+        $adminRoleApi = Role::firstOrCreate(['name' => EnumsRole::ADMIN->value], ["display_name" => "מנהל מערכת"]);
+        $userRoleApi = Role::firstOrCreate(['name' => EnumsRole::USER->value], ["display_name" => "משתמש רגיל"]);
+        $archiveViewerRoleApi = Role::firstOrCreate(['name' => EnumsRole::ARCHIVE_VIEWER->value], ["display_name" => "משתמש + ארכיון משימות"]);
 
-        $adminPermissionApi = Permission::create(['name' => EnumsPermission::MANAGE_USERS]);
-        $userPermissionApi = Permission::create(['name' => EnumsPermission::VIEW_WEBSITE]);
+        $adminPermissionApi = Permission::firstOrCreate(['name' => EnumsPermission::MANAGE_USERS->value]);
+        $userPermissionApi = Permission::firstOrCreate(['name' => EnumsPermission::VIEW_WEBSITE->value]);
+        $archivePermissionApi = Permission::firstOrCreate(['name' => EnumsPermission::VIEW_TASKS_ARCHIVE->value]);
 
         $adminRoleApi->givePermissionTo($adminPermissionApi);
         $userRoleApi->givePermissionTo($userPermissionApi);
+        $archiveViewerRoleApi->givePermissionTo([$userPermissionApi, $archivePermissionApi]);
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 }

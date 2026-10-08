@@ -9,9 +9,6 @@ use App\Http\Requests\UuidsArrayRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use App\Http\Requests\StoreAdminRequest;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 
 
 class UserController extends Controller
@@ -86,35 +83,6 @@ class UserController extends Controller
         ], Response::HTTP_OK);
     }
 
-
-    public function testFunction()
-    {
-        try {
-
-            $diskName = config('filesystems.storage_service');
-            $testContent = 'MinIO connection test at ' . now();
-            $testFilePath = 'test/minio_test_' . now()->format('Y_m_d_H_i_s') . '.txt';
-            Storage::disk(name: $diskName)->put($testFilePath, contents: $testContent);
-            if (Storage::disk($diskName)->exists($testFilePath)) {
-                Log::info('✅ MinIO test file uploaded successfully.', ['path' => $testFilePath]);
-                return response()->json([
-                    'success' => true,
-                    'message' => 'MinIO connection successful!',
-                    'path' => $testFilePath
-                ]);
-            } else {
-                Log::error('❌ MinIO test file upload failed.');
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Upload failed — file not found after put()'
-                ], 500);
-            }
-        } catch (\Exception $e) {
-            Log::error($e->getMessage());
-
-            return response()->json(['status' => HttpStatusEnum::ERROR->name], 500);
-        }
-    }
     /**
      * @OA\Post(
      *      path="/api/users/admins",
@@ -270,5 +238,38 @@ class UserController extends Controller
 
         ], Response::HTTP_OK);
     }
-    //
+    /* ---------- archive viewers ---------- */
+
+    public function indexArchiveViewers()
+    {
+        $result = $this->UserService->getArchiveViewers();
+        if ($result instanceof HttpStatusEnum) {
+            return response()->json(['message' => ResponseMessages::ERROR_OCCURRED], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+        return response()->json(['message' => ResponseMessages::SUCCESS_ACTION, 'data' => $result], Response::HTTP_OK);
+    }
+
+    public function storeArchiveViewers(StoreAdminRequest $request)
+    {
+        $result = $this->UserService->addArchiveViewers($request);
+        if ($result instanceof HttpStatusEnum) {
+            return match ($result) {
+                HttpStatusEnum::NOT_FOUND => response()->json(['message' => ResponseMessages::USERS_NOT_FOUND], Response::HTTP_NOT_FOUND),
+                default => response()->json(['message' => ResponseMessages::ERROR_OCCURRED], Response::HTTP_INTERNAL_SERVER_ERROR),
+            };
+        }
+        return response()->json(['message' => ResponseMessages::SUCCESS_ACTION], Response::HTTP_CREATED);
+    }
+
+    public function deleteArchiveViewers(UuidsArrayRequest $request)
+    {
+        $result = $this->UserService->deleteArchiveViewers($request->all());
+        if ($result instanceof HttpStatusEnum) {
+            return match ($result) {
+                HttpStatusEnum::NOT_FOUND => response()->json(['message' => ResponseMessages::USERS_NOT_FOUND], Response::HTTP_NOT_FOUND),
+                default => response()->json(['message' => ResponseMessages::ERROR_OCCURRED], Response::HTTP_INTERNAL_SERVER_ERROR),
+            };
+        }
+        return response()->json(['message' => ResponseMessages::SUCCESS_ACTION], Response::HTTP_OK);
+    }
 }

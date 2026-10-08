@@ -5,6 +5,75 @@
         "version": "2"
     },
     "paths": {
+        "/api/archive": {
+            "get": {
+                "tags": [
+                    "Archive"
+                ],
+                "summary": "Archived (closed / deleted) items",
+                "description": "Filters: type (string or array), reason (deleted|closed), source (web|app), q, from, to, page, per_page",
+                "operationId": "index archive",
+                "responses": {
+                    "200": {
+                        "description": "הפעולה התבצעה בהצלחה"
+                    },
+                    "500": {
+                        "description": "אירעה שגיאה"
+                    }
+                }
+            }
+        },
+        "/api/archive/{uuid}": {
+            "get": {
+                "tags": [
+                    "Archive"
+                ],
+                "summary": "One archived item",
+                "operationId": "show archive item",
+                "responses": {
+                    "200": {
+                        "description": "הפעולה התבצעה בהצלחה"
+                    },
+                    "404": {
+                        "description": "הפריט לא נמצא בארכיון"
+                    }
+                }
+            }
+        },
+        "/api/archive/import": {
+            "post": {
+                "tags": [
+                    "Archive"
+                ],
+                "summary": "Monthly import of closed / deleted items exported from the mobile app (multipart, field: file)",
+                "operationId": "import archive",
+                "responses": {
+                    "200": {
+                        "description": "הפעולה התבצעה בהצלחה"
+                    },
+                    "422": {
+                        "description": "קובץ הייבוא אינו תקין"
+                    }
+                }
+            }
+        },
+        "/api/archive/files": {
+            "post": {
+                "tags": [
+                    "Archive"
+                ],
+                "summary": "Monthly import of the tasks' chat files (multipart, files[]: images, documents or ZIP archives)",
+                "operationId": "import archive files",
+                "responses": {
+                    "200": {
+                        "description": "הפעולה התבצעה בהצלחה"
+                    },
+                    "422": {
+                        "description": "סוג הקובץ אינו נתמך"
+                    }
+                }
+            }
+        },
         "/api/login": {
             "post": {
                 "tags": [
@@ -679,6 +748,10 @@
         }
     },
     "tags": [
+        {
+            "name": "Archive",
+            "description": "Archive"
+        },
         {
             "name": "Authentication",
             "description": "Authentication"

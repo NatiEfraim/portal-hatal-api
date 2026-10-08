@@ -7,19 +7,11 @@ use Illuminate\Validation\Validator;
 
 class UpdateHeroRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
@@ -28,17 +20,9 @@ class UpdateHeroRequest extends FormRequest
         ];
     }
 
-    /**
-     * Configure the validator instance.
-     */
     public function withValidator(Validator $validator)
     {
         $validator->after(function ($validator) {
-            $data = $this->all() ?? []; 
-
-            $hasName = array_key_exists('full_name', $data);
-            $hasImage = $this->hasFile('image');
-
             if (!array_key_exists('full_name', $this->all()) && !array_key_exists('image', $this->all())) {
                 $validator->errors()->add('full_name', 'שם הרחט"ל או תמונה חייבים להיות נוכחים.');
                 $validator->errors()->add('image', 'שם הרחט"ל או תמונה חייבים להיות נוכחים.');

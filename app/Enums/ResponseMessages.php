@@ -22,4 +22,6 @@ enum ResponseMessages: string
     const FORBIDDEN = 'אין לך הרשאות כדי לבצע פעולה זו';
     const HERO_NOT_FOUND = 'הרחט"ל לא נמצא';
     const IMAGE_NOT_FOUND = 'התמונה לא נמצאה';
+    const ARCHIVE_ITEM_NOT_FOUND = 'הפריט לא נמצא בארכיון';
+    const ARCHIVE_IMPORT_INVALID = 'קובץ הייבוא אינו תקין. יש להעלות קובץ JSON שמכיל רשימת פריטים';
 }

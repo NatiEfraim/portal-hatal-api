@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Log;
 
 class HeaderService
 {
-    public function __construct(private ImageService $ImageService)
+    public function __construct(private ImageService $ImageService, private ArchiveService $ArchiveService)
     {
     }
     public function getSettings()
@@ -107,6 +107,11 @@ class HeaderService
                     }
                 }
                 if (!is_null($image)) {
+                    // keep a copy in the archive before the icon is deleted
+                    $this->ArchiveService->record('header_icon', 'אייקון בכותרת הראשית', [
+                        'image_type' => $image->image_type,
+                        'archived_image_path' => $this->ArchiveService->keepImageCopy($image),
+                    ], (string) $image->id);
                     $this->ImageService->deleteImage($image->image_name);
                     Image::destroy($image->id);
                 } else {

@@ -5,17 +5,15 @@ namespace App\Services;
 use App\Enums\HttpStatusEnum;
 use App\Http\Resources\WebsiteResource;
 use App\Models\Website;
-use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class WebsiteService
 {
 
-    public function __construct(private ImageService $ImageService) {}
+    public function __construct(private ImageService $ImageService, private ArchiveService $ArchiveService) {}
 
     public function getWebsites()
     {
@@ -74,6 +72,15 @@ class WebsiteService
             DB::beginTransaction();
 
             foreach ($websites as $website) {
+                // keep a copy in the archive before the website (and its image) are deleted
+                $this->ArchiveService->record('website', $website->name, [
+                    'name' => $website->name,
+                    'description' => $website->description,
+                    'link' => $website->link,
+                    'position' => $website->position,
+                    'image_type' => $website->image?->image_type,
+                    'archived_image_path' => $this->ArchiveService->keepImageCopy($website->image),
+                ], $website->uuid, $website->description);
                 $website->destroy($website->id);
             }
             $allWebsites = Website::orderBy('position')->get();

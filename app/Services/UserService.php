@@ -17,6 +17,8 @@ use Illuminate\Support\Facades\Log;
 
 class UserService
 {
+    public function __construct(private ArchiveService $ArchiveService) {}
+
     public function getLoggedUser()
     {
         try {
@@ -58,6 +60,10 @@ class UserService
                         $userData->removeRole(Role::USER);
                         $userData->revokePermissionTo(Permission::VIEW_WEBSITE);
                     }
+                    // an archive viewer that becomes an admin keeps a single role
+                    if ($userData->hasRole(Role::ARCHIVE_VIEWER)) {
+                        $userData->removeRole(Role::ARCHIVE_VIEWER);
+                    }
                     $userData->assignRole(Role::ADMIN);
                     $userData->givePermissionTo(Permission::MANAGE_USERS);
                 } else {
@@ -83,7 +89,8 @@ class UserService
             DB::beginTransaction();
             $logged_user = Auth::user();
             foreach ($admins as $admin) {
-                if ($admin->hasRole(Role::USER)) {
+                // only admins can lose the admin role; regular users and archive viewers are left as they are
+                if ($admin->hasRole(Role::USER) || $admin->hasRole(Role::ARCHIVE_VIEWER)) {
                     continue;
                 }
                 if ($logged_user->personal_number === $admin->personal_number) {
@@ -98,6 +105,86 @@ class UserService
                 $admin->assignRole(Role::USER);
                 $admin->givePermissionTo(Permission::VIEW_WEBSITE);
                 $admin->save();
+                // the removed admin is recorded in the archive
+                $this->ArchiveService->record('admin', $admin->full_name ?? $admin->personal_number, [
+                    'full_name' => $admin->full_name,
+                    'personal_number' => $admin->personal_number,
+                ], $admin->uuid, 'הוסרה הרשאת מנהל מערכת');
+            }
+            DB::commit();
+            return Response::HTTP_OK;
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error($e->getMessage());
+            return HttpStatusEnum::ERROR;
+        }
+    }
+
+    /* ---------- archive viewers: regular users that can also view the tasks archive ---------- */
+
+    public function getArchiveViewers()
+    {
+        try {
+            return User::select(['uuid', 'personal_number', 'full_name'])->where('is_deleted', false)
+                ->whereHas('roles', function ($query) {
+                    $query->where('name', Role::ARCHIVE_VIEWER->value);
+                })
+                ->get();
+        } catch (\Exception $e) {
+            Log::error($e->getMessage());
+            return HttpStatusEnum::ERROR;
+        }
+    }
+
+    public function addArchiveViewers(Request $request)
+    {
+        try {
+            $users = $request->all();
+            if (count($users) === 0) {
+                return HttpStatusEnum::NOT_FOUND;
+            }
+            DB::beginTransaction();
+            foreach ($users as $user) {
+                $userData = User::where('personal_number', $user['personal_number'])->first();
+                if (is_null($userData)) {
+                    $userData = User::create(["personal_number" => $user['personal_number'], "full_name" => $user['full_name']]);
+                }
+                // admins already see everything; existing viewers need nothing
+                if ($userData->hasRole(Role::ADMIN) || $userData->hasRole(Role::ARCHIVE_VIEWER)) {
+                    continue;
+                }
+                if ($userData->hasRole(Role::USER)) {
+                    $userData->removeRole(Role::USER);
+                }
+                $userData->assignRole(Role::ARCHIVE_VIEWER);
+                $userData->givePermissionTo([Permission::VIEW_WEBSITE, Permission::VIEW_TASKS_ARCHIVE]);
+            }
+            DB::commit();
+            return Response::HTTP_CREATED;
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error($e->getMessage());
+            return HttpStatusEnum::ERROR;
+        }
+    }
+
+    public function deleteArchiveViewers($uuids)
+    {
+        try {
+            $viewers = User::whereIn('uuid', $uuids)->get();
+            if (count($viewers) === 0) {
+                return HttpStatusEnum::NOT_FOUND;
+            }
+            DB::beginTransaction();
+            foreach ($viewers as $viewer) {
+                if (!$viewer->hasRole(Role::ARCHIVE_VIEWER)) {
+                    continue;
+                }
+                $viewer->removeRole(Role::ARCHIVE_VIEWER);
+                $viewer->revokePermissionTo(Permission::VIEW_TASKS_ARCHIVE);
+                $viewer->assignRole(Role::USER);
+                $viewer->givePermissionTo(Permission::VIEW_WEBSITE);
+                $viewer->save();
             }
             DB::commit();
             return Response::HTTP_OK;

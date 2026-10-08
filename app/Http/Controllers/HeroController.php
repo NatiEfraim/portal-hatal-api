@@ -7,7 +7,6 @@ use App\Enums\ResponseMessages;
 use App\Http\Requests\UpdateHeroRequest;
 use App\Services\HeroService;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Log;
 
 
 class HeroController extends Controller
@@ -16,7 +15,6 @@ class HeroController extends Controller
     public function __construct(private HeroService $HeroService)
     {
     }
-    //
     /**
      * @OA\Get(
      *      path="/api/hero",
@@ -109,7 +107,6 @@ class HeroController extends Controller
      */
     public function update(UpdateHeroRequest $request, $uuid)
     {
-        Log::info("Update request data");
         $result = $this->HeroService->updateHero($request, $uuid);
         if ($result instanceof HttpStatusEnum) {
             return match ($result) {

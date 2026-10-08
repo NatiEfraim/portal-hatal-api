@@ -10,9 +10,6 @@ class HeaderSeeder extends Seeder
 {
     use SeedsImages;
 
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         $files = [

@@ -12,7 +12,6 @@ use Illuminate\Http\Response;
 
 class HeaderController extends Controller
 {
-    //
     public function __construct(private HeaderService $headerService) {}
     /**
      * @OA\Get(

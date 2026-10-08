@@ -12,17 +12,13 @@ class UsersSeeder extends Seeder
 {
     use SeedsImages;
 
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         $users = [
-            ['personal_number' => '9782125', 'full_name' => 'רועי סחייק', 'role' => Role::ADMIN],
+            ['personal_number' => '99804761', 'full_name' => 'רועי סחייק', 'role' => Role::ADMIN],
             ['personal_number' => '9810738', 'full_name' => 'נתנאל אפרים', 'role' => Role::ADMIN],
-            ['personal_number' => '9825142', 'full_name' => 'קארין יעקב', 'role' => Role::ADMIN],
-            ['personal_number' => '5241202', 'full_name' => 'ליאון לב', 'role' => Role::USER],
-            ['personal_number' => '9842512', 'full_name' => 'מתנאל ממן', 'role' => Role::USER],
+            ['personal_number' => '99801758', 'full_name' => 'לירן אסלן', 'role' => Role::ADMIN],
+            ['personal_number' => '99815080', 'full_name' => 'ליאון לב', 'role' => Role::USER],
         ];
 
         foreach ($users as $data) {

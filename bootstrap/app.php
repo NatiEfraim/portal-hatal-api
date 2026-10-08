@@ -34,7 +34,6 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        // Custom exception handling
         $exceptions->render(function (UnauthorizedException $e, Request $request) {
             return response()->json([
                 'message' => ResponseMessages::FORBIDDEN,
