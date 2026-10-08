@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Enums\HttpStatusEnum;
 use App\Models\Header;
 use App\Models\Image;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -28,9 +27,7 @@ class HeaderService
                     $icons[] = [
                         "id" => $image->id,
                         "position" => $icon['position'],
-                        "image" => $image->image_path
-                            ? Storage::disk(config('filesystems.storage_service'))->url($image->image_path)
-                            : null
+                        "image" => $image->url
                     ];
                 }
                 usort($icons, function ($a, $b) {
@@ -79,9 +76,7 @@ class HeaderService
                     $iconsWithUrl[] = [
                         "id" => $image->id,
                         "position" => $icon['position'],
-                        "image" => $image->image_path
-                            ? Storage::disk(config('filesystems.storage_service'))->url($image->image_path)
-                            : null
+                        "image" => $image->url
                     ];
                 }
             }

@@ -6,26 +6,21 @@ use App\Enums\HttpStatusEnum;
 use App\Models\Image;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 
 class ImageService
 {
-    private const STORAGE_DIR = "public";
+    public function __construct(private StorageService $StorageService) {}
+
     public function uploadImage(UploadedFile $image)
     {
         try {
-            $extension = $image->getClientOriginalExtension();
-            $randomFileName = uniqid() . '_' . Str::random(10) . '.' . $extension;
-            $diskName = config('filesystems.storage_service', 'minio');
-            $imagePath = self::STORAGE_DIR . '/' . $randomFileName;
-            Storage::disk(name: $diskName)->put($imagePath, contents: file_get_contents($image->getPathname()));
+            $uploaded = $this->StorageService->uploadImage($image);
 
             return Image::create([
-                'image_name' => $randomFileName,
-                'image_path' => $imagePath,
-                'image_type' => $image->getMimeType(),
+                'image_name' => $uploaded['name'],
+                'image_path' => $uploaded['path'],
+                'image_type' => $uploaded['type'],
             ]);
         } catch (\Exception $e) {
             Log::error($e->getMessage());
@@ -64,32 +59,26 @@ class ImageService
                 return $oldImage;
             }
 
-            $extension = $newImage->getClientOriginalExtension();
-            $randomFileName = uniqid() . '_' . Str::random(10) . '.' . $extension;
-            $diskName = config('filesystems.storage_service', 'minio');
-            $newImagePath = self::STORAGE_DIR . '/' . $randomFileName;
-
-            Storage::disk($diskName)->put($newImagePath, file_get_contents($newImage->getPathname()));
+            $uploaded = $this->StorageService->uploadImage($newImage);
 
             Log::info('New image uploaded', [
-                'path' => $newImagePath,
-                'filename' => $randomFileName
+                'path' => $uploaded['path'],
+                'filename' => $uploaded['name']
             ]);
 
             if (!empty($oldImage->image_path)) {
-                $this->deleteImage($oldImage->image_name); 
+                $this->deleteImage($oldImage->image_name);
                 Log::info('Old image deleted', ['old' => $oldImage->image_name]);
             }
 
-            $oldImage->image_name = $randomFileName;
-            $oldImage->image_path = $newImagePath;
-            $oldImage->image_type = $newImage->getMimeType();
+            $oldImage->image_name = $uploaded['name'];
+            $oldImage->image_path = $uploaded['path'];
+            $oldImage->image_type = $uploaded['type'];
             $oldImage->save();
 
             Log::info('Image updated successfully', ['updated' => $oldImage]);
 
             return $oldImage;
-   
         } catch (\Exception $e) {
             Log::error('updateImage error: ' . $e->getMessage());
             return HttpStatusEnum::ERROR;
@@ -99,11 +88,7 @@ class ImageService
     public function deleteImage($image_name)
     {
         try {
-            if (Storage::disk(config('filesystems.storage_service'))->exists(self::STORAGE_DIR . '/' . $image_name)) {
-                Storage::disk(config('filesystems.storage_service'))->delete(self::STORAGE_DIR . '/' . $image_name);
-            } else {
-                Log::info("image was not found ${$image_name}");
-            }
+            $this->StorageService->deleteImage($image_name);
         } catch (\Exception $e) {
             Log::error($e->getMessage());
             return HttpStatusEnum::ERROR;

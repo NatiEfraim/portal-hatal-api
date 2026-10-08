@@ -3,64 +3,37 @@
 namespace Database\Seeders;
 
 use App\Enums\Role;
-use App\Models\Image;
 use App\Models\Hero;
 use App\Models\User;
+use Database\Seeders\Concerns\SeedsImages;
 use Illuminate\Database\Seeder;
 
 class UsersSeeder extends Seeder
 {
+    use SeedsImages;
+
     /**
      * Run the database seeds.
      */
     public function run(): void
     {
+        $users = [
+            ['personal_number' => '9782125', 'full_name' => 'רועי סחייק', 'role' => Role::ADMIN],
+            ['personal_number' => '9810738', 'full_name' => 'נתנאל אפרים', 'role' => Role::ADMIN],
+            ['personal_number' => '9825142', 'full_name' => 'קארין יעקב', 'role' => Role::ADMIN],
+            ['personal_number' => '5241202', 'full_name' => 'ליאון לב', 'role' => Role::USER],
+            ['personal_number' => '9842512', 'full_name' => 'מתנאל ממן', 'role' => Role::USER],
+        ];
 
-        $user = User::create([
-            'personal_number' => '0000000',
-            'full_name' => 'משתמש רגיל חט"ל',
+        foreach ($users as $data) {
+            $user = User::create([
+                'personal_number' => $data['personal_number'],
+                'full_name' => $data['full_name'],
+            ]);
+            $user->assignRole($data['role']);
+        }
 
-        ]);
-        $user->assignRole(Role::USER);
-
-        $user2 = User::create([
-            'personal_number' => '1111111',
-            'full_name' => 'משתמש רגיל 1 חט"ל',
-
-        ]);
-        $user2->assignRole(Role::USER);
-
-        $user3 = User::create([
-            'personal_number' => '2222222',
-            'full_name' => 'משתמש רגיל 2 חט"ל',
-        ]);
-        $user3->assignRole(Role::USER);
-
-        $admin1 = User::create([
-            'personal_number' => '1234567',
-            'full_name' => 'מנהל מערכת 1',
-
-        ]);
-        $admin1->assignRole(Role::ADMIN);
-
-        $admin2 = User::create([
-            'personal_number' => '1234568',
-            'full_name' => 'מנהל מערכת 2',
-        ]);
-        $admin2->assignRole(Role::ADMIN);
-
-        // admin 3
-        $admin3 = User::create([
-            'personal_number' => '1234569',
-            'full_name' => 'מנהל מערכת 3',
-        ]);
-        $admin3->assignRole(Role::ADMIN);
-        // admin 3
-        $image = Image::create([
-            'image_name' => null,
-            'image_type' => null,
-            'image_path' => null
-        ]);
+        $image = $this->seedImage('Hatal1.png', 'hero');
 
         Hero::create([
             'full_name' => 'שלמה העברי',

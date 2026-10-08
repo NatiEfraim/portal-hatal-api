@@ -59,16 +59,17 @@ return [
                 'verify' => false,
             ]
         ],
+        // Local development (STORAGE_SERVICE=minio). The s3 disk above is for production.
         'minio' => [
             'driver' => 's3',
-            'key' => env('AWS_ACCESS_KEY_ID'),
-            'secret' => env('AWS_SECRET_ACCESS_KEY'),
-            'region' => env('AWS_DEFAULT_REGION'),
-            'bucket' => env('AWS_BUCKET'),
-            'url' => env('AWS_URL'),
-            'endpoint' => env('AWS_ENDPOINT'),
-            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
-            'throw' => false,//for testim to see the error - true
+            'key' => env('MINIO_ACCESS_KEY_ID'),
+            'secret' => env('MINIO_SECRET_ACCESS_KEY'),
+            'region' => env('MINIO_DEFAULT_REGION', 'us-east-1'),
+            'bucket' => env('MINIO_BUCKET'),
+            'url' => env('MINIO_URL'),
+            'endpoint' => env('MINIO_ENDPOINT'),
+            'use_path_style_endpoint' => filter_var(env('MINIO_USE_PATH_STYLE_ENDPOINT', true), FILTER_VALIDATE_BOOL),
+            'throw' => true,
         ],
 
     ],
@@ -87,8 +88,11 @@ return [
     'links' => [
         public_path('storage') => storage_path('app/public'),
     ],
+    // Which disk stores the images: "minio" (local) or "s3" (production)
     'storage_service' => env('STORAGE_SERVICE', 's3'),
-    'storage_path' => env('STORAGE_PATH'),
-    // 'image_path' => env('IMAGE_PATH', "public"),
+    // Folder inside the bucket for uploaded images
+    'storage_dir' => env('STORAGE_DIR', 'public'),
+    // Lifetime (minutes) of the signed image URLs returned for the private minio bucket
+    'temp_url_lifetime' => (int) env('TEMP_URL_LIFETIME', 30),
 
 ];

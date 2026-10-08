@@ -2,14 +2,12 @@
 
 namespace App\Models;
 
+use App\Services\StorageService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 
 class Image extends Model
 {
-    private const STORAGE_DIR = "public";
     use HasFactory;
 
     public function website()
@@ -21,14 +19,17 @@ class Image extends Model
         parent::boot();
 
         static::deleting(function ($image) {
-
-            if (Storage::disk(config('filesystems.storage_service'))->exists(self::STORAGE_DIR . '/' . $image->image_name)) {
-                Storage::disk(config('filesystems.storage_service'))->delete(self::STORAGE_DIR . '/' . $image->image_name);
-            } else {
-                Log::info("image was not found");
-            }
+            app(StorageService::class)->deleteImage($image->image_name);
         });
     }
+    /**
+     * Link of the stored image, built from the saved image_path ($image->url).
+     */
+    public function getUrlAttribute(): ?string
+    {
+        return app(StorageService::class)->url($this->image_path);
+    }
+
     protected $fillable = [
         'image_name',
         'image_type',
