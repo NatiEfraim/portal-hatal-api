@@ -17,7 +17,7 @@ class RunAllCommands extends Command
             '--personal' => true,
             '--name' => config('auth.access_token_name'),
         ]);
-        $this->call('l5-swagger:generate');
+        // $this->call('l5-swagger:generate');
         $this->call('optimize');
         $this->call('serve');
     }

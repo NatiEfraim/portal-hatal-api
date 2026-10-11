@@ -19,6 +19,7 @@ class UsersSeeder extends Seeder
             ['personal_number' => '9810738', 'full_name' => 'נתנאל אפרים', 'role' => Role::ADMIN],
             ['personal_number' => '99801758', 'full_name' => 'לירן אסלן', 'role' => Role::ADMIN],
             ['personal_number' => '99815080', 'full_name' => 'ליאון לב', 'role' => Role::USER],
+            ['personal_number' => '99815386', 'full_name' => 'דניאל יצחק קם', 'role' => Role::ADMIN],
         ];
 
         foreach ($users as $data) {
