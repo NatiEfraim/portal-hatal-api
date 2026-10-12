@@ -23,11 +23,12 @@ class UsersSeeder extends Seeder
         ];
 
         foreach ($users as $data) {
-            $user = User::create([
-                'personal_number' => $data['personal_number'],
-                'full_name' => $data['full_name'],
-            ]);
-            $user->assignRole($data['role']);
+            // the core users are also created by the sync_roles_permissions_and_core_users migration
+            $user = User::firstOrCreate(
+                ['personal_number' => $data['personal_number']],
+                ['full_name' => $data['full_name']]
+            );
+            $user->syncRoles([$data['role']]);
         }
 
         $image = $this->seedImage('Hatal1.png', 'hero');

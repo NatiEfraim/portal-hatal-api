@@ -29,14 +29,14 @@ class AuthController extends Controller
             $adfsUser = config('services.adfs.user');
             $adfsPassword = config('services.adfs.password');
 
+            // Guzzle 8 ignores 'ntlm' in the 'auth' option, so NTLM is set on cURL directly
             $userFromADFS = $client->get(
                 $adfsUrl . "/api/token/" . $request->token,
                 [
                     'verify' => false,
-                    'auth' => [
-                        $adfsUser,
-                        $adfsPassword,
-                        'ntlm'
+                    'curl' => [
+                        CURLOPT_HTTPAUTH => CURLAUTH_NTLM,
+                        CURLOPT_USERPWD => $adfsUser . ':' . $adfsPassword,
                     ],
                 ]
             );
