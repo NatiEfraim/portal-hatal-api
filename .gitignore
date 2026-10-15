@@ -8,6 +8,7 @@
 /storage/*.key
 /vendor
 /api-version-2
+/private-files
 .env
 .env.backup
 .env.production
