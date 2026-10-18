@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\Route;
 Route::post("login", [AuthController::class, 'login']);
 Route::get("user", [UserController::class, 'user'])->middleware(['auth:api']);
 
+// testing only - no middleware
+Route::get("users/testing-import-tasks", [UserController::class, 'testingImportTasks']);
+
 Route::controller(WebsiteController::class)
     ->prefix("websites")
     ->group(function () {

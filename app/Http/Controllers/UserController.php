@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\TaskImportService;
 use App\Services\UserService;
 use App\Enums\HttpStatusEnum;
 use App\Enums\ResponseMessages;
@@ -13,7 +14,7 @@ use App\Http\Requests\StoreAdminRequest;
 
 class UserController extends Controller
 {
-    public function __construct(private UserService $UserService)
+    public function __construct(private UserService $UserService, private TaskImportService $TaskImportService)
     {
     }
     /**
@@ -271,5 +272,20 @@ class UserController extends Controller
             };
         }
         return response()->json(['message' => ResponseMessages::SUCCESS_ACTION], Response::HTTP_OK);
+    }
+
+    /* ---------- testing ---------- */
+
+    // imports the tasks JSON from the bucket's import-tasks folder (minio locally, s3 on dev/prod)
+    public function testingImportTasks()
+    {
+        $result = $this->TaskImportService->importFromBucket();
+        if ($result instanceof HttpStatusEnum) {
+            return match ($result) {
+                HttpStatusEnum::NOT_FOUND => response()->json(['message' => ResponseMessages::TASK_IMPORT_FILE_NOT_FOUND], Response::HTTP_NOT_FOUND),
+                default => response()->json(['message' => ResponseMessages::ERROR_OCCURRED], Response::HTTP_INTERNAL_SERVER_ERROR),
+            };
+        }
+        return response()->json(['message' => ResponseMessages::SUCCESS_ACTION, 'data' => $result], Response::HTTP_OK);
     }
 }

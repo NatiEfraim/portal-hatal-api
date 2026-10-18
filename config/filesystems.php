@@ -94,5 +94,11 @@ return [
     'storage_dir' => env('STORAGE_DIR', 'public'),
     // Lifetime (minutes) of the signed image URLs returned for the private minio bucket
     'temp_url_lifetime' => (int) env('TEMP_URL_LIFETIME', 30),
+    // Folder inside the bucket with the tasks JSON exported from the mobile app
+    'import_tasks_dir' => env('IMPORT_TASKS_DIR', 'import-tasks'),
+    // Folder inside the bucket with the tasks' attachments, each named "<file uuid>.<extension>"
+    'import_files_dir' => env('IMPORT_FILES_DIR', 'import-files'),
+    // Folder inside the bucket where the imported attachments are kept, linked to their task
+    'task_files_dir' => env('TASK_FILES_DIR', 'files'),
 
 ];

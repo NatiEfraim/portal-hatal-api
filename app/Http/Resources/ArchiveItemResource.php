@@ -18,6 +18,17 @@ class ArchiveItemResource extends JsonResource
         if (!empty($payload['chat']) && is_array($payload['chat'])) {
             foreach ($payload['chat'] as $m => $message) {
                 foreach (($message['attachments'] ?? []) as $a => $attachment) {
+                    // task attachments imported into the tasks folder (see TaskArchiveService)
+                    if (is_array($attachment) && !empty($attachment['stored']) && !empty($attachment['path'])) {
+                        $payload['chat'][$m]['attachments'][$a] = [
+                            'name' => $attachment['name'] ?? '',
+                            'url' => app(StorageService::class)->url($attachment['path']),
+                            'is_image' => str_starts_with((string) ($attachment['mime_type'] ?? ''), 'image/'),
+                            'size' => null,
+                            'imported' => true,
+                        ];
+                        continue;
+                    }
                     $name = is_array($attachment) ? ($attachment['name'] ?? '') : (string) $attachment;
                     $file = static::$files[basename($name)] ?? null;
                     $payload['chat'][$m]['attachments'][$a] = [

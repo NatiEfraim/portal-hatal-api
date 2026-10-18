@@ -24,4 +24,5 @@ enum ResponseMessages: string
     const IMAGE_NOT_FOUND = 'התמונה לא נמצאה';
     const ARCHIVE_ITEM_NOT_FOUND = 'הפריט לא נמצא בארכיון';
     const ARCHIVE_IMPORT_INVALID = 'קובץ הייבוא אינו תקין. יש להעלות קובץ JSON שמכיל רשימת פריטים';
+    const TASK_IMPORT_FILE_NOT_FOUND = 'לא נמצא קובץ JSON לייבוא משימות בתיקיית import-tasks';
 }
