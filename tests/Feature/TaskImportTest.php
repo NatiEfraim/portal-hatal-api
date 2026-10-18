@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Enums\HttpStatusEnum;
 use App\Enums\Role;
 use App\Enums\TaskActorTypeEnum;
 use App\Enums\TaskStatusEnum;
+use App\Jobs\ImportTasksFromBucketJob;
 use App\Models\ArchiveItem;
 use App\Models\File;
 use App\Models\Task;
@@ -12,11 +14,16 @@ use App\Models\TaskAssignee;
 use App\Models\TaskHistory;
 use App\Models\TaskNote;
 use App\Models\User;
+use App\Services\TaskImportService;
 use Carbon\Carbon;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
+use RuntimeException;
 use Tests\TestCase;
 
 class TaskImportTest extends TestCase
@@ -64,6 +71,14 @@ class TaskImportTest extends TestCase
                 ['uuid' => 'cccccccc-0000-4000-8000-000000000002', 'actor_type' => 'user', 'user' => self::CREATOR, 'changes' => [['key' => 'status', 'old_value' => 'in_progress', 'new_value' => 'done']], 'created_at' => '2026-10-15 09:20:19'],
             ],
         ], $overrides);
+    }
+
+    private function actAsAdmin(): void
+    {
+        $this->seed(RoleAndPermissionSeeder::class);
+        $admin = User::create(['personal_number' => '1000001', 'full_name' => 'admin']);
+        $admin->assignRole(Role::ADMIN);
+        Passport::actingAs($admin);
     }
 
     private function upload(array $tasks, string $name = 'tasks.json'): void
@@ -207,10 +222,7 @@ class TaskImportTest extends TestCase
         $this->getJson(self::URL)->assertOk();
         $this->getJson(self::URL)->assertOk();
 
-        $this->seed(RoleAndPermissionSeeder::class);
-        $admin = User::create(['personal_number' => '1000001', 'full_name' => 'admin']);
-        $admin->assignRole(Role::ADMIN);
-        Passport::actingAs($admin);
+        $this->actAsAdmin();
 
         $item = $this->getJson('/api/archive?type=task')
             ->assertOk()
@@ -268,10 +280,7 @@ class TaskImportTest extends TestCase
         $this->assertSame('17.jpg', $file->name);
         $this->assertSame('bbbbbbbb-0000-4000-8000-000000000002', $file->fileable->uuid, 'linked to its chat message');
 
-        $this->seed(RoleAndPermissionSeeder::class);
-        $admin = User::create(['personal_number' => '1000001', 'full_name' => 'admin']);
-        $admin->assignRole(Role::ADMIN);
-        Passport::actingAs($admin);
+        $this->actAsAdmin();
 
         $attachment = $this->getJson('/api/archive?type=task')->assertOk()->json('data.0.payload.chat.1.attachments.0');
         $this->assertSame([
@@ -299,5 +308,155 @@ class TaskImportTest extends TestCase
 
         $this->getJson(self::URL)->assertOk();
         $this->assertSame(1, Task::count());
+    }
+
+    /* ---------- the real archive endpoints (admins) ---------- */
+
+    public function test_archive_import_without_a_file_imports_what_is_waiting_in_the_bucket(): void
+    {
+        $this->upload([$this->task()]);
+        Storage::disk('minio')->put('import-files/' . self::FILE . '.jpg', 'jpeg-bytes');
+        $this->actAsAdmin();
+
+        $this->postJson('/api/archive/import')
+            ->assertOk()
+            ->assertJsonPath('data.imported', 1)
+            ->assertJsonPath('data.skipped', 0)
+            ->assertJsonPath('data.errors', [])
+            ->assertJsonPath('data.files.0.attachments', ['stored' => 1, 'missing' => []]);
+
+        $this->postJson('/api/archive/import')
+            ->assertOk()
+            ->assertJsonPath('data.imported', 0)
+            ->assertJsonPath('data.skipped', 1);
+
+        $this->assertSame(1, Task::count());
+        $this->assertSame(1, ArchiveItem::where('original_uuid', self::TASK)->count());
+        $this->assertTrue(Storage::disk('minio')->exists('files/' . self::FILE . '.jpg'));
+    }
+
+    public function test_archive_import_returns_404_when_the_bucket_has_nothing_to_import(): void
+    {
+        $this->actAsAdmin();
+
+        $this->postJson('/api/archive/import')->assertNotFound();
+    }
+
+    public function test_archive_import_accepts_the_app_export_as_an_upload(): void
+    {
+        $this->actAsAdmin();
+        $export = UploadedFile::fake()->createWithContent(
+            'tasks_2026-10-15_09-30-00.json',
+            json_encode(['tasks' => [$this->task()]], JSON_UNESCAPED_UNICODE)
+        );
+
+        $this->post('/api/archive/import', ['file' => $export], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.imported', 1);
+
+        $this->assertTrue(Storage::disk('minio')->exists('import-tasks/tasks_2026-10-15_09-30-00.json'), 'kept in the bucket like an uploaded export');
+        $this->assertSame(1, Task::count());
+        $this->assertSame(1, ArchiveItem::where('original_uuid', self::TASK)->count());
+    }
+
+    public function test_archive_files_links_a_file_named_by_its_uuid(): void
+    {
+        $this->upload([$this->task()]);
+        $this->actAsAdmin();
+        $this->postJson('/api/archive/import')
+            ->assertOk()
+            ->assertJsonPath('data.files.0.attachments.missing', ['17.jpg']);
+
+        $attachment = fn () => UploadedFile::fake()->createWithContent(strtoupper(self::FILE) . '.jpg', 'jpeg-bytes');
+        $this->post('/api/archive/files', ['files' => [$attachment()]], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.imported', 1)
+            ->assertJsonPath('data.linked', 1);
+
+        $stored = 'files/' . self::FILE . '.jpg';
+        $this->assertSame('jpeg-bytes', Storage::disk('minio')->get($stored));
+        $this->assertSame($stored, File::where('uuid', self::FILE)->sole()->path);
+        $this->assertTrue(
+            ArchiveItem::where('original_uuid', self::TASK)->sole()->payload['chat'][1]['attachments'][0]['stored'],
+            'the archive entry now links to the file'
+        );
+
+        $this->post('/api/archive/files', ['files' => [$attachment()]], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.imported', 0)
+            ->assertJsonPath('data.skipped', 1);
+    }
+
+    public function test_archive_import_is_for_admins_only(): void
+    {
+        $this->upload([$this->task()]);
+
+        $this->postJson('/api/archive/import')->assertUnauthorized();
+
+        $this->seed(RoleAndPermissionSeeder::class);
+        $viewer = User::create(['personal_number' => '1000002', 'full_name' => 'viewer']);
+        $viewer->assignRole(Role::ARCHIVE_VIEWER);
+        Passport::actingAs($viewer);
+        $this->postJson('/api/archive/import')->assertForbidden();
+
+        $this->assertSame(0, Task::count());
+    }
+
+    /* ---------- scheduled import: command -> trait -> ArchiveService -> job ---------- */
+
+    public function test_the_import_command_is_scheduled_every_two_minutes(): void
+    {
+        Artisan::call('schedule:list');
+
+        $this->assertMatchesRegularExpression('#\*/2 \* \* \* \*\s+php artisan archive:import-tasks#', Artisan::output());
+    }
+
+    public function test_the_import_command_queues_one_import_at_a_time(): void
+    {
+        Queue::fake();
+
+        $this->artisan('archive:import-tasks')->expectsOutputToContain('Tasks import queued.')->assertSuccessful();
+        $this->artisan('archive:import-tasks')->assertSuccessful();
+
+        Queue::assertPushed(ImportTasksFromBucketJob::class, 1);
+    }
+
+    public function test_the_import_command_imports_the_bucket_through_the_job(): void
+    {
+        $this->upload([$this->task()]);
+        Storage::disk('minio')->put('import-files/' . self::FILE . '.jpg', 'jpeg-bytes');
+
+        $this->artisan('archive:import-tasks')->assertSuccessful();
+
+        $this->assertSame(1, Task::count());
+        $this->assertTrue(Storage::disk('minio')->exists('files/' . self::FILE . '.jpg'));
+        $importedAt = ArchiveItem::where('original_uuid', self::TASK)->sole()->imported_at;
+
+        $this->travel(5)->minutes();
+        $this->artisan('archive:import-tasks')->assertSuccessful();
+
+        $this->assertSame(1, Task::count());
+        $this->assertEquals($importedAt, ArchiveItem::where('original_uuid', self::TASK)->sole()->imported_at, 'an import that changes nothing leaves the entry as it is');
+    }
+
+    public function test_the_import_job_links_attachments_that_arrive_after_their_json(): void
+    {
+        $this->upload([$this->task()]);
+        $this->artisan('archive:import-tasks')->assertSuccessful();
+
+        Storage::disk('minio')->delete('import-tasks/tasks.json');
+        Storage::disk('minio')->put('import-files/' . self::FILE . '.jpg', 'jpeg-bytes');
+        $this->artisan('archive:import-tasks')->assertSuccessful();
+
+        $this->assertSame('files/' . self::FILE . '.jpg', File::where('uuid', self::FILE)->sole()->path);
+        $this->assertTrue(ArchiveItem::where('original_uuid', self::TASK)->sole()->payload['chat'][1]['attachments'][0]['stored']);
+    }
+
+    public function test_a_failed_import_is_thrown_so_the_queue_retries_it(): void
+    {
+        $this->mock(TaskImportService::class, fn ($mock) => $mock->shouldReceive('importFromBucket')->once()->andReturn(HttpStatusEnum::ERROR));
+
+        $this->expectException(RuntimeException::class);
+        (new ImportTasksFromBucketJob())->handle(app(TaskImportService::class));
     }
 }

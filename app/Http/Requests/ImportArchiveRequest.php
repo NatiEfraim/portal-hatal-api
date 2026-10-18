@@ -14,7 +14,8 @@ class ImportArchiveRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'file' => ['required', 'file', 'mimetypes:application/json,text/plain', 'max:' . config('archive.import_max_kb', 20480)],
+            // without a file, the tasks waiting in the bucket's import folders are imported
+            'file' => ['nullable', 'file', 'mimetypes:application/json,text/plain', 'max:' . config('archive.import_max_kb', 20480)],
         ];
     }
 

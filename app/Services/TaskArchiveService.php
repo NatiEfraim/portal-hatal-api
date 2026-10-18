@@ -67,8 +67,13 @@ class TaskArchiveService
             'performed_by_name' => $this->closedBy($task),
             'performed_by_personal_number' => null,
             'archived_at' => $task->closed_at ?? $task->updated_at,
-            'imported_at' => now(),
-        ])->save();
+        ]);
+
+        // an import that changes nothing leaves the entry (and its import date) as it is
+        if (!$item->exists || $item->isDirty()) {
+            $item->imported_at = now();
+            $item->save();
+        }
 
         return $item;
     }

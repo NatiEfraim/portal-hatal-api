@@ -54,8 +54,9 @@ class ArchiveController extends Controller
 
     /**
      * @OA\Post(path="/api/archive/import", operationId="import archive", tags={"Archive"},
-     *      summary="Monthly import of closed / deleted items exported from the mobile app (multipart, field: file)",
+     *      summary="Monthly import from the mobile app: without a file, imports the tasks JSON and attachments waiting in the bucket (import-tasks, import-files); with a file (multipart, field: file), imports that export",
      *      @OA\Response(response=200, description="הפעולה התבצעה בהצלחה"),
+     *      @OA\Response(response=404, description="לא נמצא קובץ JSON לייבוא משימות בתיקיית import-tasks"),
      *      @OA\Response(response=422, description="קובץ הייבוא אינו תקין"))
      */
     public function import(ImportArchiveRequest $request)
@@ -63,6 +64,7 @@ class ArchiveController extends Controller
         $result = $this->ArchiveService->import($request->file('file'));
         if ($result instanceof HttpStatusEnum) {
             return match ($result) {
+                HttpStatusEnum::NOT_FOUND => response()->json(['message' => ResponseMessages::TASK_IMPORT_FILE_NOT_FOUND], Response::HTTP_NOT_FOUND),
                 HttpStatusEnum::INVALID => response()->json(['message' => ResponseMessages::ARCHIVE_IMPORT_INVALID], Response::HTTP_UNPROCESSABLE_ENTITY),
                 default => response()->json(['message' => ResponseMessages::ERROR_OCCURRED], Response::HTTP_INTERNAL_SERVER_ERROR),
             };
@@ -72,7 +74,7 @@ class ArchiveController extends Controller
 
     /**
      * @OA\Post(path="/api/archive/files", operationId="import archive files", tags={"Archive"},
-     *      summary="Monthly import of the tasks' chat files (multipart, files[]: images, documents or ZIP archives)",
+     *      summary="Monthly import of the tasks' chat files (multipart, files[]: images, documents or ZIP archives). Files named <file uuid>.<extension> are linked to their task",
      *      @OA\Response(response=200, description="הפעולה התבצעה בהצלחה"),
      *      @OA\Response(response=422, description="סוג הקובץ אינו נתמך"))
      */

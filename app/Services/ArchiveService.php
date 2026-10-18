@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\HttpStatusEnum;
 use App\Http\Resources\ArchiveItemResource;
+use App\Jobs\ImportTasksFromBucketJob;
 use App\Models\ArchiveItem;
 use App\Models\Image;
 use Illuminate\Support\Facades\Validator;
@@ -14,7 +15,7 @@ use Illuminate\Support\Facades\Log;
 
 class ArchiveService
 {
-    public function __construct(private StorageService $StorageService) {}
+    public function __construct(private StorageService $StorageService, private TaskImportService $TaskImportService) {}
 
     private function isAdmin(): bool
     {
@@ -133,16 +134,25 @@ class ArchiveService
     }
 
     /**
-     * Monthly manual import of closed / deleted items exported from the mobile app.
-     * The file is a JSON array of items (or {"items": [...]}). Items already in the archive
-     * (same type + original_uuid + reason) are skipped, so importing the same file twice is safe.
+     * Monthly import of what was closed or deleted in the mobile app:
+     * - no file: imports the tasks JSON waiting in the bucket (import-tasks) and their attachments (import-files)
+     * - the app's tasks export ({"tasks": [...]}): put in the bucket's import-tasks folder, then imported the same way
+     * - a JSON list of archive items (or {"items": [...]}): items already in the archive
+     *   (same type + original_uuid + reason) are skipped, so importing the same file twice is safe
      */
-    public function import($file)
+    public function import($file = null)
     {
+        if (!$file) {
+            return $this->TaskImportService->importFromBucket();
+        }
+
         try {
             $decoded = json_decode(file_get_contents($file->getPathname()), true);
             if (!is_array($decoded)) {
                 return HttpStatusEnum::INVALID;
+            }
+            if (is_array($decoded['tasks'] ?? null)) {
+                return $this->TaskImportService->importUpload($file);
             }
             $rows = array_is_list($decoded) ? $decoded : ($decoded['items'] ?? null);
             if (!is_array($rows) || !count($rows)) {
@@ -204,6 +214,18 @@ class ArchiveService
             DB::rollBack();
             Log::error($e->getMessage());
             return HttpStatusEnum::ERROR;
+        }
+    }
+
+    /** Queues the import of the tasks waiting in the bucket; skipped while an import is already queued or running. */
+    public function queueTasksImport(): bool
+    {
+        try {
+            ImportTasksFromBucketJob::dispatch();
+            return true;
+        } catch (\Exception $e) {
+            Log::error('queueing the tasks import failed: ' . $e->getMessage());
+            return false;
         }
     }
 

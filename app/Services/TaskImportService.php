@@ -13,6 +13,7 @@ use App\Models\TaskNote;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
@@ -40,8 +41,7 @@ class TaskImportService
     public function importFromBucket()
     {
         try {
-            $folder = trim(config('filesystems.import_tasks_dir', 'import-tasks'), '/');
-            $paths = collect($this->StorageService->disk()->files($folder))
+            $paths = collect($this->StorageService->disk()->files($this->tasksFolder()))
                 ->filter(fn ($path) => str_ends_with(strtolower($path), '.json'))
                 ->sort()
                 ->values();
@@ -51,17 +51,95 @@ class TaskImportService
             }
 
             $this->stagedFiles = $this->stagedFiles();
-            $files = $paths->map(fn ($path) => $this->importFile($path))->all();
-            $taskUuids = collect($files)->pluck('task_uuids')->flatten()->unique()->all();
+            $files = collect($paths->map(fn ($path) => $this->importFile($path)));
 
             return [
-                'files' => collect($files)->map(fn ($file) => collect($file)->except('task_uuids')->all())->all(),
-                'tasks' => $this->summary($taskUuids),
+                // the totals the web import dialog shows
+                'imported' => $files->sum('created'),
+                'skipped' => $files->sum('updated'),
+                'errors' => $files->flatMap(fn ($file) => collect($file['errors'])->map(fn ($error) => [
+                    'row' => $error['task'] ?? basename($file['file']),
+                    'message' => $error['message'],
+                ]))->values()->all(),
+                'files' => $files->map(fn ($file) => collect($file)->except('task_uuids')->all())->all(),
+                'tasks' => $this->summary($files->pluck('task_uuids')->flatten()->unique()->all()),
             ];
         } catch (\Exception $e) {
             Log::error($e->getMessage());
             return HttpStatusEnum::ERROR;
         }
+    }
+
+    /** Puts an uploaded tasks export in the import folder of the bucket, then imports the folder. */
+    public function importUpload(UploadedFile $upload)
+    {
+        try {
+            $name = preg_replace('/[^\w.\-]/', '_', basename(str_replace('\\', '/', $upload->getClientOriginalName())));
+            $name = str_ends_with(strtolower($name), '.json') ? $name : 'tasks_' . now()->format('Y-m-d_H-i-s') . '.json';
+            $this->StorageService->disk()->put($this->tasksFolder() . '/' . $name, file_get_contents($upload->getRealPath()));
+        } catch (\Exception $e) {
+            Log::error($e->getMessage());
+            return HttpStatusEnum::ERROR;
+        }
+
+        return $this->importFromBucket();
+    }
+
+    /** Puts an attachment named "<file uuid>.<extension>" in the import-files folder of the bucket. */
+    public function stageFile(string $name, string $contents): bool
+    {
+        return (bool) $this->StorageService->disk()->put($this->filesFolder() . '/' . strtolower($name), $contents);
+    }
+
+    /**
+     * Links the attachments waiting in the import-files folder to the files already imported from the JSON,
+     * and refreshes the archive entries of their tasks. Returns how many files are now stored.
+     */
+    public function linkStagedFiles(): int
+    {
+        $this->stagedFiles = $this->stagedFiles();
+        $this->attachments = ['stored' => 0, 'missing' => []];
+        if (!$this->stagedFiles) {
+            return 0;
+        }
+
+        $tasks = [];
+        $files = File::where('type', FileTypeEnum::TASK_NOTE_FILE->value)
+            ->where('fileable_type', TaskNote::class)
+            ->whereIn('uuid', array_keys($this->stagedFiles))
+            ->with('fileable.task')
+            ->get();
+
+        foreach ($files as $file) {
+            $note = $file->fileable;
+            if (!$note?->task) {
+                continue;
+            }
+            DB::transaction(fn () => $this->importNoteFile($note, [
+                'uuid' => $file->uuid,
+                'name' => $file->name,
+                'mime_type' => $file->mime_type,
+            ]));
+            $tasks[$note->task->id] = $note->task;
+        }
+
+        foreach ($tasks as $task) {
+            if ($task->status->isFinal()) {
+                $this->TaskArchiveService->sync($task);
+            }
+        }
+
+        return $this->attachments['stored'];
+    }
+
+    private function tasksFolder(): string
+    {
+        return trim(config('filesystems.import_tasks_dir', 'import-tasks'), '/');
+    }
+
+    private function filesFolder(): string
+    {
+        return trim(config('filesystems.import_files_dir', 'import-files'), '/');
     }
 
     private function importFile(string $path): array
@@ -204,9 +282,7 @@ class TaskImportService
     /** @return array<string, string> file uuid => path in the import-files folder */
     private function stagedFiles(): array
     {
-        $folder = trim(config('filesystems.import_files_dir', 'import-files'), '/');
-
-        return collect($this->StorageService->disk()->files($folder))
+        return collect($this->StorageService->disk()->files($this->filesFolder()))
             ->mapWithKeys(fn ($path) => [strtolower(pathinfo($path, PATHINFO_FILENAME)) => $path])
             ->all();
     }

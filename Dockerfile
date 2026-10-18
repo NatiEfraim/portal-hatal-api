@@ -122,6 +122,13 @@ RUN if [ -f /var/www/html/storage/oauth-private.key ]; then chmod 600 /var/www/h
 RUN echo '#!/bin/bash\n\
     # Start Apache in the foreground\n\
     apache2-foreground &\n\
+    # Start the queue worker (runs the queued jobs, such as the tasks import)\n\
+    (\n\
+    while [ true ]; do\n\
+    php /var/www/html/artisan queue:work --tries=3 --max-time=3600 --no-interaction\n\
+    sleep 5\n\
+    done\n\
+    ) &\n\
     # Start the scheduler in a separate process\n\
     (\n\
     while [ true ]; do\n\

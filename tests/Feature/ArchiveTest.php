@@ -99,14 +99,19 @@ class ArchiveTest extends TestCase
         $this->getJson('/api/archive')->assertOk()->assertJsonPath('meta.total', 2);
     }
 
-    public function test_admin_imports_the_example_file_and_a_second_import_is_skipped(): void
+    public function test_admin_imports_an_archive_items_file_and_a_second_import_is_skipped(): void
     {
         $this->actAs(Role::ADMIN);
-        $path = base_path('database/archive-import-example.json');
-        $total = count(json_decode(file_get_contents($path), true));
+        $items = [
+            ['type' => 'task', 'reason' => 'closed', 'original_uuid' => 'example-task-1', 'title' => 'משימה לדוגמה',
+                'payload' => ['status' => 'done', 'creator' => 'יוצר', 'chat' => [], 'history' => []]],
+            ['type' => 'post', 'reason' => 'deleted', 'original_uuid' => 'example-post-1', 'title' => 'כתבה לדוגמה',
+                'payload' => ['content' => '<p>תוכן</p>']],
+        ];
+        $total = count($items);
 
         $upload = fn () => $this->postJson('/api/archive/import', [
-            'file' => new UploadedFile($path, 'archive.json', 'application/json', null, true),
+            'file' => UploadedFile::fake()->createWithContent('archive.json', json_encode($items, JSON_UNESCAPED_UNICODE)),
         ]);
 
         $upload()->assertOk()->assertJsonPath('data.imported', $total)->assertJsonPath('data.errors', []);

@@ -4,23 +4,29 @@ namespace App\Services;
 
 use App\Enums\HttpStatusEnum;
 use App\Models\ArchiveFile;
+use App\Models\File;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Ramsey\Uuid\Uuid;
 
 /*
  * Monthly import of the files sent in the tasks' chat (images, documents).
- * Accepts single files and ZIP archives. A file whose name is already in the archive is skipped,
- * so importing the same month twice is safe. Names must match the names in the data export.
+ * Accepts single files and ZIP archives. A file named "<file uuid>.<extension>" goes to the bucket's
+ * import-files folder and is linked to its task; any other file is matched to the chat by its name.
+ * A file already in the archive is skipped, so importing the same month twice is safe.
  */
 class ArchiveFileService
 {
-    public function __construct(private StorageService $StorageService) {}
+    private bool $staged = false;
+
+    public function __construct(private StorageService $StorageService, private TaskImportService $TaskImportService) {}
 
     public function import(array $uploads)
     {
         try {
             $result = ['imported' => 0, 'skipped' => 0, 'errors' => []];
+            $this->staged = false;
             foreach ($uploads as $upload) {
                 if (!$upload instanceof UploadedFile || !$upload->isValid()) {
                     $result['errors'][] = ['file' => $upload?->getClientOriginalName() ?? '', 'message' => 'הקובץ לא הועלה כראוי'];
@@ -31,6 +37,9 @@ class ArchiveFileService
                 } else {
                     $this->storeOne($upload->getClientOriginalName(), file_get_contents($upload->getRealPath()), $upload->getMimeType(), $result);
                 }
+            }
+            if ($this->staged) {
+                $result['linked'] = $this->TaskImportService->linkStagedFiles();
             }
             return $result;
         } catch (\Exception $e) {
@@ -87,6 +96,11 @@ class ArchiveFileService
             $result['errors'][] = ['file' => $originalName, 'message' => 'סוג הקובץ אינו נתמך'];
             return;
         }
+        $uuid = strtolower(pathinfo($originalName, PATHINFO_FILENAME));
+        if (Str::isUuid($uuid)) {
+            $this->stageTaskFile($uuid, $extension, $contents, $result);
+            return;
+        }
         if (ArchiveFile::where('original_name', $originalName)->exists()) {
             $result['skipped']++;
             return;
@@ -102,6 +116,21 @@ class ArchiveFileService
             'mime' => $mime,
             'size' => strlen($contents),
         ]);
+        $result['imported']++;
+    }
+
+    private function stageTaskFile(string $uuid, string $extension, string $contents, array &$result): void
+    {
+        $file = File::where('uuid', $uuid)->first();
+        if ($file && $this->StorageService->disk()->exists($file->path)) {
+            $result['skipped']++;
+            return;
+        }
+        if (!$this->TaskImportService->stageFile("{$uuid}.{$extension}", $contents)) {
+            $result['errors'][] = ['file' => "{$uuid}.{$extension}", 'message' => 'שמירת הקובץ נכשלה'];
+            return;
+        }
+        $this->staged = true;
         $result['imported']++;
     }
 
