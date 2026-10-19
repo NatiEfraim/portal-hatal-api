@@ -120,12 +120,15 @@ RUN if [ -f /var/www/html/storage/oauth-private.key ]; then chmod 600 /var/www/h
 
 # Create a script to run Apache and the Laravel Scheduler
 RUN echo '#!/bin/bash\n\
+    # Clear old caches and run the migrations that did not run yet (a failure does not stop the container)\n\
+    php /var/www/html/artisan optimize:clear --no-interaction\n\
+    php /var/www/html/artisan migrate --force --no-interaction || echo "migrate failed, see the log above"\n\
     # Start Apache in the foreground\n\
     apache2-foreground &\n\
     # Start the queue worker (runs the queued jobs, such as the tasks import)\n\
     (\n\
     while [ true ]; do\n\
-    php /var/www/html/artisan queue:work --tries=3 --max-time=3600 --no-interaction\n\
+    php /var/www/html/artisan queue:work --verbose --sleep=3 --tries=3 --timeout=90 --max-time=3600 --no-interaction\n\
     sleep 5\n\
     done\n\
     ) &\n\

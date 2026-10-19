@@ -16,8 +16,8 @@ class RunAllCommands extends Command
         $this->call('passport:client', [
             '--personal' => true,
             '--name' => config('auth.access_token_name'),
+            '--provider' => 'users',
         ]);
-        // $this->call('l5-swagger:generate');
         $this->call('optimize');
         $this->call('serve');
     }
