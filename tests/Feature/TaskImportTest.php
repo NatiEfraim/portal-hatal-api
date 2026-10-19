@@ -81,18 +81,24 @@ class TaskImportTest extends TestCase
         Passport::actingAs($admin);
     }
 
+    // the files in a bucket folder, without the folder placeholder
+    private function filesIn(string $folder): array
+    {
+        return array_values(array_filter(Storage::disk('minio')->files($folder), fn ($path) => !str_starts_with(basename($path), '.')));
+    }
+
     private function upload(array $tasks, string $name = 'tasks.json'): void
     {
-        Storage::disk('minio')->put("import-tasks/{$name}", json_encode(['tasks' => $tasks], JSON_UNESCAPED_UNICODE));
+        Storage::disk('minio')->put("import-jsons/{$name}", json_encode(['tasks' => $tasks], JSON_UNESCAPED_UNICODE));
     }
 
     public function test_it_imports_a_task_with_all_its_relations_from_the_bucket(): void
     {
         $this->upload([$this->task()]);
 
-        $this->getJson(self::URL)
+        $response = $this->getJson(self::URL)
             ->assertOk()
-            ->assertJsonPath('data.files.0.file', 'import-tasks/tasks.json')
+            ->assertJsonPath('data.files.0.file', 'import-jsons/tasks.json')
             ->assertJsonPath('data.files.0.created', 1)
             ->assertJsonPath('data.files.0.failed', 0)
             ->assertJsonPath('data.files.0.attachments', ['stored' => 0, 'missing' => ['17.jpg']])
@@ -101,6 +107,11 @@ class TaskImportTest extends TestCase
             ->assertJsonPath('data.tasks.0.notes', 3)
             ->assertJsonPath('data.tasks.0.files', 1)
             ->assertJsonPath('data.tasks.0.history', 2);
+
+        $backup = $response->json('data.files.0.backup');
+        $this->assertMatchesRegularExpression('#^loaded-jsons/\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_tasks\.json$#', $backup);
+        $this->assertTrue(Storage::disk('minio')->exists($backup), 'the loaded JSON is kept as a backup');
+        $this->assertFalse(Storage::disk('minio')->exists('import-jsons/tasks.json'), 'and is not imported again');
 
         $task = Task::where('uuid', self::TASK)->firstOrFail();
         $this->assertSame(TaskStatusEnum::DONE, $task->status);
@@ -125,7 +136,7 @@ class TaskImportTest extends TestCase
         $file = $notes[1]->files->sole();
         $this->assertSame(self::FILE, $file->uuid);
         $this->assertSame('17.jpg', $file->name);
-        $this->assertSame('files/' . self::FILE . '.jpg', $file->path);
+        $this->assertSame('loaded-files/' . self::FILE . '.jpg', $file->path);
         $this->assertFalse(Storage::disk('minio')->exists($file->path), 'the attachment was not uploaded to import-files');
 
         $this->assertSame(
@@ -137,8 +148,9 @@ class TaskImportTest extends TestCase
     public function test_importing_the_same_file_twice_does_not_duplicate_anything(): void
     {
         $this->upload([$this->task()]);
-
         $this->getJson(self::URL)->assertOk();
+
+        $this->upload([$this->task()]);
         $this->getJson(self::URL)
             ->assertOk()
             ->assertJsonPath('data.files.0.created', 0)
@@ -191,14 +203,16 @@ class TaskImportTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.files.0.created', 1)
             ->assertJsonPath('data.files.0.failed', 1)
-            ->assertJsonPath('data.files.0.errors.0.task', $bad['uuid']);
+            ->assertJsonPath('data.files.0.errors.0.task', $bad['uuid'])
+            ->assertJsonPath('data.files.0.backup', null);
 
         $this->assertSame([self::TASK], Task::pluck('uuid')->all());
+        $this->assertTrue(Storage::disk('minio')->exists('import-jsons/tasks.json'), 'a file with failed tasks stays, to be fixed and imported again');
     }
 
     public function test_it_returns_404_when_there_is_no_json_file_to_import(): void
     {
-        Storage::disk('minio')->put('import-tasks/readme.txt', 'not json');
+        Storage::disk('minio')->put('import-jsons/readme.txt', 'not json');
 
         $this->getJson(self::URL)->assertNotFound();
         $this->assertSame(0, Task::count());
@@ -219,7 +233,6 @@ class TaskImportTest extends TestCase
             'created_at' => '2026-10-15 09:05:00',
         ];
         $this->upload([$this->task(['history' => $history])]);
-        $this->getJson(self::URL)->assertOk();
         $this->getJson(self::URL)->assertOk();
 
         $this->actAsAdmin();
@@ -265,14 +278,13 @@ class TaskImportTest extends TestCase
         $disk->put('import-files/' . strtoupper(self::FILE) . '.JPG', 'jpeg-bytes');
         $this->getJson(self::URL)
             ->assertOk()
-            ->assertJsonPath('data.files.0.updated', 1)
-            ->assertJsonPath('data.files.0.attachments', ['stored' => 1, 'missing' => []]);
-        $this->getJson(self::URL)
-            ->assertOk()
-            ->assertJsonPath('data.files.0.attachments', ['stored' => 1, 'missing' => []]);
+            ->assertJsonPath('data.files', [])
+            ->assertJsonPath('data.linked', 1);
+        $this->getJson(self::URL)->assertNotFound();
 
-        $stored = 'files/' . self::FILE . '.jpg';
+        $stored = 'loaded-files/' . self::FILE . '.jpg';
         $this->assertSame('jpeg-bytes', $disk->get($stored));
+        $this->assertSame([], $this->filesIn('import-files'), 'the attachment left the import folder');
         $this->assertSame(1, File::count());
 
         $file = File::where('uuid', self::FILE)->sole();
@@ -302,6 +314,24 @@ class TaskImportTest extends TestCase
         $this->assertSame(0, ArchiveItem::count());
     }
 
+    public function test_the_import_folders_always_exist_in_the_bucket(): void
+    {
+        $this->getJson(self::URL)->assertNotFound();
+
+        foreach (['import-jsons', 'import-files', 'loaded-jsons', 'loaded-files'] as $folder) {
+            $this->assertTrue(Storage::disk('minio')->exists("{$folder}/.keep"), "the {$folder} folder exists");
+        }
+
+        $this->upload([$this->task()]);
+        $this->getJson(self::URL)
+            ->assertOk()
+            ->assertJsonCount(1, 'data.files')
+            ->assertJsonPath('data.files.0.file', 'import-jsons/tasks.json');
+
+        $this->assertSame([], $this->filesIn('import-jsons'));
+        $this->assertTrue(Storage::disk('minio')->exists('import-jsons/.keep'), 'the folder stays after its file was loaded');
+    }
+
     public function test_the_testing_endpoint_runs_without_login(): void
     {
         $this->upload([$this->task()]);
@@ -325,6 +355,9 @@ class TaskImportTest extends TestCase
             ->assertJsonPath('data.errors', [])
             ->assertJsonPath('data.files.0.attachments', ['stored' => 1, 'missing' => []]);
 
+        $this->postJson('/api/archive/import')->assertNotFound();
+
+        $this->upload([$this->task()]);
         $this->postJson('/api/archive/import')
             ->assertOk()
             ->assertJsonPath('data.imported', 0)
@@ -332,7 +365,9 @@ class TaskImportTest extends TestCase
 
         $this->assertSame(1, Task::count());
         $this->assertSame(1, ArchiveItem::where('original_uuid', self::TASK)->count());
-        $this->assertTrue(Storage::disk('minio')->exists('files/' . self::FILE . '.jpg'));
+        $this->assertTrue(Storage::disk('minio')->exists('loaded-files/' . self::FILE . '.jpg'));
+        $this->assertSame([], $this->filesIn('import-files'));
+        $this->assertCount(2, $this->filesIn('loaded-jsons'), 'each loaded JSON is kept');
     }
 
     public function test_archive_import_returns_404_when_the_bucket_has_nothing_to_import(): void
@@ -354,7 +389,10 @@ class TaskImportTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.imported', 1);
 
-        $this->assertTrue(Storage::disk('minio')->exists('import-tasks/tasks_2026-10-15_09-30-00.json'), 'kept in the bucket like an uploaded export');
+        $this->assertSame([], $this->filesIn('import-jsons'));
+        $backups = $this->filesIn('loaded-jsons');
+        $this->assertCount(1, $backups);
+        $this->assertStringEndsWith('_tasks_2026-10-15_09-30-00.json', $backups[0], 'the uploaded file is kept like a bucket import');
         $this->assertSame(1, Task::count());
         $this->assertSame(1, ArchiveItem::where('original_uuid', self::TASK)->count());
     }
@@ -373,7 +411,7 @@ class TaskImportTest extends TestCase
             ->assertJsonPath('data.imported', 1)
             ->assertJsonPath('data.linked', 1);
 
-        $stored = 'files/' . self::FILE . '.jpg';
+        $stored = 'loaded-files/' . self::FILE . '.jpg';
         $this->assertSame('jpeg-bytes', Storage::disk('minio')->get($stored));
         $this->assertSame($stored, File::where('uuid', self::FILE)->sole()->path);
         $this->assertTrue(
@@ -385,6 +423,103 @@ class TaskImportTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.imported', 0)
             ->assertJsonPath('data.skipped', 1);
+    }
+
+    public function test_archive_files_extracts_a_zip_and_links_the_files_named_by_uuid(): void
+    {
+        $this->upload([$this->task()]);
+        $this->actAsAdmin();
+        $this->postJson('/api/archive/import')->assertOk();
+
+        $waiting = 'dddddddd-0000-4000-8000-000000000001';
+        $zipPath = tempnam(sys_get_temp_dir(), 'task_files');
+        $zip = new \ZipArchive();
+        $zip->open($zipPath, \ZipArchive::OVERWRITE);
+        $zip->addFromString('attachments/' . self::FILE . '.jpg', 'jpeg-bytes');
+        $zip->addFromString($waiting . '.pdf', 'pdf-bytes');
+        $zip->addEmptyDir('attachments/empty');
+        $zip->close();
+
+        $this->post('/api/archive/files', [
+            'files' => [new UploadedFile($zipPath, 'task_files.zip', 'application/zip', null, true)],
+        ], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.imported', 2)
+            ->assertJsonPath('data.linked', 1)
+            ->assertJsonPath('data.errors', []);
+
+        $disk = Storage::disk('minio');
+        $this->assertSame('jpeg-bytes', $disk->get('loaded-files/' . self::FILE . '.jpg'));
+        $this->assertSame('loaded-files/' . self::FILE . '.jpg', File::where('uuid', self::FILE)->sole()->path);
+        $this->assertTrue(ArchiveItem::where('original_uuid', self::TASK)->sole()->payload['chat'][1]['attachments'][0]['stored']);
+        $this->assertTrue($disk->exists("import-files/{$waiting}.pdf"), 'a file whose JSON was not imported yet waits for the next import');
+    }
+
+    /** @param array<string, string> $entries name in the ZIP => contents */
+    private function zipWith(array $entries): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'task_files');
+        $zip = new \ZipArchive();
+        $zip->open($path, \ZipArchive::OVERWRITE);
+        foreach ($entries as $name => $contents) {
+            $zip->addFromString($name, $contents);
+        }
+        $zip->close();
+        $bytes = file_get_contents($path);
+        unlink($path);
+
+        return $bytes;
+    }
+
+    public function test_a_zip_in_import_files_is_unpacked_and_its_files_linked(): void
+    {
+        $disk = Storage::disk('minio');
+        $this->upload([$this->task()]);
+        $disk->put('import-files/task_files.zip', $this->zipWith([
+            'attachments/' . self::FILE . '.jpg' => 'jpeg-bytes',
+            '__MACOSX/attachments/._' . self::FILE . '.jpg' => 'mac metadata',
+            '.hidden.jpg' => 'hidden',
+            'setup.exe' => 'not an attachment',
+        ]));
+
+        $this->getJson(self::URL)
+            ->assertOk()
+            ->assertJsonPath('data.extracted', [['zip' => 'task_files.zip', 'files' => 1]])
+            ->assertJsonPath('data.files.0.attachments', ['stored' => 1, 'missing' => []]);
+
+        $this->assertSame('jpeg-bytes', $disk->get('loaded-files/' . self::FILE . '.jpg'));
+        $this->assertSame('loaded-files/' . self::FILE . '.jpg', File::where('uuid', self::FILE)->sole()->path);
+        $this->assertTrue(ArchiveItem::where('original_uuid', self::TASK)->sole()->payload['chat'][1]['attachments'][0]['stored']);
+        $this->assertSame([], $this->filesIn('import-files'), 'the ZIP and its files left the import folder');
+        $zips = $this->filesIn('loaded-files/zips');
+        $this->assertCount(1, $zips);
+        $this->assertStringEndsWith('_task_files.zip', $zips[0], 'the ZIP is kept as a backup');
+
+        $this->getJson(self::URL)->assertNotFound();
+    }
+
+    public function test_a_zip_uploaded_after_its_json_is_unpacked_by_the_scheduled_import(): void
+    {
+        $this->upload([$this->task()]);
+        $this->artisan('archive:import-tasks')->assertSuccessful();
+
+        Storage::disk('minio')->put('import-files/task_files.zip', $this->zipWith([self::FILE . '.jpg' => 'jpeg-bytes']));
+        $this->artisan('archive:import-tasks')->assertSuccessful();
+
+        $this->assertSame('loaded-files/' . self::FILE . '.jpg', File::where('uuid', self::FILE)->sole()->path);
+        $this->assertTrue(ArchiveItem::where('original_uuid', self::TASK)->sole()->payload['chat'][1]['attachments'][0]['stored']);
+    }
+
+    public function test_a_broken_zip_is_reported_and_left_in_place(): void
+    {
+        $this->upload([$this->task()]);
+        Storage::disk('minio')->put('import-files/broken.zip', 'not a zip');
+
+        $response = $this->getJson(self::URL)->assertOk()->assertJsonPath('data.files.0.created', 1);
+
+        $this->assertSame('broken.zip', $response->json('data.extracted.0.zip'));
+        $this->assertSame('not a valid ZIP file', $response->json('data.extracted.0.error'));
+        $this->assertTrue(Storage::disk('minio')->exists('import-files/broken.zip'));
     }
 
     public function test_archive_import_is_for_admins_only(): void
@@ -429,10 +564,11 @@ class TaskImportTest extends TestCase
         $this->artisan('archive:import-tasks')->assertSuccessful();
 
         $this->assertSame(1, Task::count());
-        $this->assertTrue(Storage::disk('minio')->exists('files/' . self::FILE . '.jpg'));
+        $this->assertTrue(Storage::disk('minio')->exists('loaded-files/' . self::FILE . '.jpg'));
         $importedAt = ArchiveItem::where('original_uuid', self::TASK)->sole()->imported_at;
 
         $this->travel(5)->minutes();
+        $this->upload([$this->task()]);
         $this->artisan('archive:import-tasks')->assertSuccessful();
 
         $this->assertSame(1, Task::count());
@@ -444,11 +580,10 @@ class TaskImportTest extends TestCase
         $this->upload([$this->task()]);
         $this->artisan('archive:import-tasks')->assertSuccessful();
 
-        Storage::disk('minio')->delete('import-tasks/tasks.json');
         Storage::disk('minio')->put('import-files/' . self::FILE . '.jpg', 'jpeg-bytes');
         $this->artisan('archive:import-tasks')->assertSuccessful();
 
-        $this->assertSame('files/' . self::FILE . '.jpg', File::where('uuid', self::FILE)->sole()->path);
+        $this->assertSame('loaded-files/' . self::FILE . '.jpg', File::where('uuid', self::FILE)->sole()->path);
         $this->assertTrue(ArchiveItem::where('original_uuid', self::TASK)->sole()->payload['chat'][1]['attachments'][0]['stored']);
     }
 

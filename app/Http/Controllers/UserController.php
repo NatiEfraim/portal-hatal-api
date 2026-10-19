@@ -276,7 +276,7 @@ class UserController extends Controller
 
     /* ---------- testing ---------- */
 
-    // imports the tasks JSON from the bucket's import-tasks folder (minio locally, s3 on dev/prod)
+    // imports the tasks JSON from the bucket's import-jsons folder (minio locally, s3 on dev/prod)
     public function testingImportTasks()
     {
         $result = $this->TaskImportService->importFromBucket();

@@ -54,9 +54,9 @@ class ArchiveController extends Controller
 
     /**
      * @OA\Post(path="/api/archive/import", operationId="import archive", tags={"Archive"},
-     *      summary="Monthly import from the mobile app: without a file, imports the tasks JSON and attachments waiting in the bucket (import-tasks, import-files); with a file (multipart, field: file), imports that export",
+     *      summary="Monthly import from the mobile app: without a file, imports the tasks JSON and attachments waiting in the bucket (import-jsons, import-files); with a file (multipart, field: file), imports that export",
      *      @OA\Response(response=200, description="הפעולה התבצעה בהצלחה"),
-     *      @OA\Response(response=404, description="לא נמצא קובץ JSON לייבוא משימות בתיקיית import-tasks"),
+     *      @OA\Response(response=404, description="לא נמצא קובץ JSON לייבוא משימות בתיקיית import-jsons"),
      *      @OA\Response(response=422, description="קובץ הייבוא אינו תקין"))
      */
     public function import(ImportArchiveRequest $request)

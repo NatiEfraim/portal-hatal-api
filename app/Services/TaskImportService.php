@@ -24,6 +24,9 @@ class TaskImportService
     // the mobile API runs in UTC, so the times in its export are UTC
     private const EXPORT_TIMEZONE = 'UTC';
 
+    // an empty folder in S3 / MinIO disappears, so each import folder keeps this empty file
+    private const FOLDER_PLACEHOLDER = '.keep';
+
     /** @var array<string, User> users resolved in the current task, by personal_id */
     private array $users = [];
 
@@ -32,26 +35,35 @@ class TaskImportService
 
     private array $attachments = ['stored' => 0, 'missing' => []];
 
+    /** @var array<int, array> ZIPs unpacked from the import-files folder in this run */
+    private array $extracted = [];
+
     public function __construct(private StorageService $StorageService, private TaskArchiveService $TaskArchiveService) {}
 
     /**
-     * Imports every JSON file in the import folder of the bucket (the mobile app's "tasks" export).
+     * Imports what is waiting in the bucket (the web import, the endpoint and the scheduled job all run this):
+     * every tasks JSON in import-jsons, moved to loaded-jsons once all its tasks are loaded, and the attachments
+     * in import-files (ZIPs are unpacked first), moved to loaded-files once linked to their task.
      * Tasks, notes, files and history are matched by uuid, so importing the same file twice is safe.
      */
     public function importFromBucket()
     {
         try {
-            $paths = collect($this->StorageService->disk()->files($this->tasksFolder()))
+            $this->ensureFolders();
+
+            $paths = collect($this->filesIn($this->jsonsFolder()))
                 ->filter(fn ($path) => str_ends_with(strtolower($path), '.json'))
                 ->sort()
                 ->values();
 
-            if ($paths->isEmpty()) {
+            $this->extractStagedZips();
+            $this->stagedFiles = $this->listStagedFiles();
+            if ($paths->isEmpty() && !$this->stagedFiles && !$this->extracted) {
                 return HttpStatusEnum::NOT_FOUND;
             }
 
-            $this->stagedFiles = $this->stagedFiles();
             $files = collect($paths->map(fn ($path) => $this->importFile($path)));
+            $linked = $this->linkStaged();
 
             return [
                 // the totals the web import dialog shows
@@ -62,6 +74,8 @@ class TaskImportService
                     'message' => $error['message'],
                 ]))->values()->all(),
                 'files' => $files->map(fn ($file) => collect($file)->except('task_uuids')->all())->all(),
+                'linked' => $linked,
+                'extracted' => $this->extracted,
                 'tasks' => $this->summary($files->pluck('task_uuids')->flatten()->unique()->all()),
             ];
         } catch (\Exception $e) {
@@ -76,7 +90,7 @@ class TaskImportService
         try {
             $name = preg_replace('/[^\w.\-]/', '_', basename(str_replace('\\', '/', $upload->getClientOriginalName())));
             $name = str_ends_with(strtolower($name), '.json') ? $name : 'tasks_' . now()->format('Y-m-d_H-i-s') . '.json';
-            $this->StorageService->disk()->put($this->tasksFolder() . '/' . $name, file_get_contents($upload->getRealPath()));
+            $this->StorageService->disk()->put($this->jsonsFolder() . '/' . $name, file_get_contents($upload->getRealPath()));
         } catch (\Exception $e) {
             Log::error($e->getMessage());
             return HttpStatusEnum::ERROR;
@@ -91,13 +105,21 @@ class TaskImportService
         return (bool) $this->StorageService->disk()->put($this->filesFolder() . '/' . strtolower($name), $contents);
     }
 
-    /**
-     * Links the attachments waiting in the import-files folder to the files already imported from the JSON,
-     * and refreshes the archive entries of their tasks. Returns how many files are now stored.
-     */
+    /** Links the attachments waiting in the import-files folder (see linkStaged). Returns how many were stored. */
     public function linkStagedFiles(): int
     {
-        $this->stagedFiles = $this->stagedFiles();
+        $this->extractStagedZips();
+
+        return $this->linkStaged();
+    }
+
+    /**
+     * Links the attachments still waiting in the import-files folder to files already imported from an
+     * earlier JSON, and refreshes the archive entries of their tasks. Returns how many were stored.
+     */
+    private function linkStaged(): int
+    {
+        $this->stagedFiles = $this->listStagedFiles();
         $this->attachments = ['stored' => 0, 'missing' => []];
         if (!$this->stagedFiles) {
             return 0;
@@ -132,9 +154,9 @@ class TaskImportService
         return $this->attachments['stored'];
     }
 
-    private function tasksFolder(): string
+    private function jsonsFolder(): string
     {
-        return trim(config('filesystems.import_tasks_dir', 'import-tasks'), '/');
+        return trim(config('filesystems.import_jsons_dir', 'import-jsons'), '/');
     }
 
     private function filesFolder(): string
@@ -142,9 +164,55 @@ class TaskImportService
         return trim(config('filesystems.import_files_dir', 'import-files'), '/');
     }
 
+    private function loadedJsonsFolder(): string
+    {
+        return trim(config('filesystems.loaded_jsons_dir', 'loaded-jsons'), '/');
+    }
+
+    private function loadedFilesFolder(): string
+    {
+        return trim(config('filesystems.loaded_files_dir', 'loaded-files'), '/');
+    }
+
+    // the four folders of the import always exist in the bucket, even when empty
+    private function ensureFolders(): void
+    {
+        $disk = $this->StorageService->disk();
+        foreach ([$this->jsonsFolder(), $this->filesFolder(), $this->loadedJsonsFolder(), $this->loadedFilesFolder()] as $folder) {
+            $placeholder = "{$folder}/" . self::FOLDER_PLACEHOLDER;
+            if (!$disk->exists($placeholder)) {
+                $disk->put($placeholder, '');
+            }
+        }
+    }
+
+    // the files in a folder, without hidden files such as the folder placeholder
+    private function filesIn(string $folder): array
+    {
+        return collect($this->StorageService->disk()->files($folder))
+            ->reject(fn ($path) => str_starts_with(basename($path), '.'))
+            ->values()
+            ->all();
+    }
+
+    // moves a processed file out of its import folder, keeping it as a backup under a dated name
+    // (never overwriting an earlier backup)
+    private function backup(string $path, string $folder): string
+    {
+        $disk = $this->StorageService->disk();
+        $stamp = now()->format('Y-m-d_H-i-s');
+        $target = "{$folder}/{$stamp}_" . basename($path);
+        for ($copy = 2; $disk->exists($target); $copy++) {
+            $target = "{$folder}/{$stamp}_{$copy}_" . basename($path);
+        }
+        $disk->move($path, $target);
+
+        return $target;
+    }
+
     private function importFile(string $path): array
     {
-        $result = ['file' => $path, 'created' => 0, 'updated' => 0, 'failed' => 0, 'errors' => [], 'task_uuids' => []];
+        $result = ['file' => $path, 'created' => 0, 'updated' => 0, 'failed' => 0, 'errors' => [], 'task_uuids' => [], 'backup' => null];
         $this->attachments = ['stored' => 0, 'missing' => []];
 
         $tasks = json_decode($this->StorageService->disk()->get($path), true)['tasks'] ?? null;
@@ -167,6 +235,11 @@ class TaskImportService
                 $result['errors'][] = ['task' => $task['uuid'] ?? "#" . ($index + 1), 'message' => $e->getMessage()];
                 Log::error("task import failed ({$path}): " . $e->getMessage());
             }
+        }
+
+        // a file with failed tasks stays in import-jsons, so it can be fixed and imported again
+        if (!$result['failed']) {
+            $result['backup'] = $this->backup($path, $this->loadedJsonsFolder());
         }
 
         return $result + ['attachments' => $this->attachments];
@@ -236,20 +309,22 @@ class TaskImportService
     }
 
     // the attachment itself is uploaded to the import-files folder as "<file uuid>.<extension>";
-    // when it is there it is copied to the files folder, otherwise it is reported as missing and
+    // when it is there it is moved to the loaded-files folder, otherwise it is reported as missing and
     // picked up by a later import
     private function importNoteFile(TaskNote $note, array $data): void
     {
         $disk = $this->StorageService->disk();
         $file = File::firstOrNew(['uuid' => $data['uuid']]);
         $staged = $this->stagedFiles[strtolower($data['uuid'])] ?? null;
+        $mimeType = $data['mime_type'] ?? ($staged ? $disk->mimeType($staged) : null);
 
         $path = $staged
             ? $this->storedPath($data['uuid'], $staged)
             : ($file->path ?? $this->storedPath($data['uuid'], $data['name']));
         $stored = $disk->exists($path);
-        if (!$stored && $staged) {
-            $disk->copy($staged, $path);
+        if ($staged) {
+            // the uploaded copy leaves import-files: moved to loaded-files, or dropped when already there
+            $stored ? $disk->delete($staged) : $disk->move($staged, $path);
             $stored = true;
         }
 
@@ -260,7 +335,7 @@ class TaskImportService
             'disk' => $this->StorageService->diskName(),
             'path' => $path,
             'name' => $data['name'],
-            'mime_type' => $data['mime_type'] ?? ($staged ? $disk->mimeType($staged) : null),
+            'mime_type' => $mimeType,
             'type' => FileTypeEnum::TASK_NOTE_FILE->value,
         ])->save();
 
@@ -274,17 +349,86 @@ class TaskImportService
     private function storedPath(string $uuid, string $nameWithExtension): string
     {
         $extension = preg_replace('/[^a-z0-9]/', '', strtolower(pathinfo($nameWithExtension, PATHINFO_EXTENSION)));
-        $folder = trim(config('filesystems.task_files_dir', 'files'), '/');
 
-        return "{$folder}/{$uuid}" . ($extension ? ".{$extension}" : '');
+        return $this->loadedFilesFolder() . "/{$uuid}" . ($extension ? ".{$extension}" : '');
     }
 
     /** @return array<string, string> file uuid => path in the import-files folder */
-    private function stagedFiles(): array
+    private function listStagedFiles(): array
     {
-        return collect($this->StorageService->disk()->files($this->filesFolder()))
+        return collect($this->filesIn($this->filesFolder()))
             ->mapWithKeys(fn ($path) => [strtolower(pathinfo($path, PATHINFO_FILENAME)) => $path])
             ->all();
+    }
+
+    // a ZIP uploaded to the import-files folder is unpacked next to it, then kept in loaded-files/zips
+    private function extractStagedZips(): void
+    {
+        $this->extracted = [];
+        $disk = $this->StorageService->disk();
+        $zips = collect($this->filesIn($this->filesFolder()))->filter(fn ($path) => str_ends_with(strtolower($path), '.zip'));
+
+        foreach ($zips as $path) {
+            try {
+                $files = $this->extractZip($path);
+                $this->backup($path, $this->loadedFilesFolder() . '/zips');
+                $this->extracted[] = ['zip' => basename($path), 'files' => $files];
+                Log::info("tasks import: {$files} files unpacked from " . basename($path));
+            } catch (\Exception $e) {
+                $this->extracted[] = ['zip' => basename($path), 'error' => $e->getMessage()];
+                Log::error("extracting {$path} failed: " . $e->getMessage());
+            }
+        }
+    }
+
+    /** @return int how many files were taken out of the ZIP */
+    private function extractZip(string $path): int
+    {
+        $disk = $this->StorageService->disk();
+        $local = tempnam(sys_get_temp_dir(), 'import_zip_');
+
+        try {
+            $source = $disk->readStream($path);
+            $target = fopen($local, 'w');
+            stream_copy_to_stream($source, $target);
+            fclose($target);
+            fclose($source);
+
+            $zip = new \ZipArchive();
+            if ($zip->open($local) !== true) {
+                throw new \RuntimeException('not a valid ZIP file');
+            }
+
+            $allowed = config('archive.allowed_extensions', []);
+            $maxEntries = (int) config('archive.zip_max_entries', 5000);
+            $maxBytes = (int) config('archive.file_max_kb', 102400) * 1024;
+            $count = 0;
+
+            for ($i = 0; $i < min($zip->numFiles, $maxEntries); $i++) {
+                $stat = $zip->statIndex($i);
+                $entry = str_replace('\\', '/', $stat['name'] ?? '');
+                $name = basename($entry);
+                $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+
+                // folders, macOS metadata, hidden, too large and unsupported files are skipped
+                if ($name === '' || str_ends_with($entry, '/') || str_contains($entry, '__MACOSX') || str_starts_with($name, '.')
+                    || ($stat['size'] ?? 0) > $maxBytes || !in_array($extension, $allowed, true)) {
+                    continue;
+                }
+
+                $stream = $zip->getStream($stat['name']);
+                $disk->put($this->filesFolder() . '/' . $name, $stream);
+                if (is_resource($stream)) {
+                    fclose($stream);
+                }
+                $count++;
+            }
+            $zip->close();
+
+            return $count;
+        } finally {
+            @unlink($local);
+        }
     }
 
     // app users are matched by personal_id (ID number); missing ones are created without a

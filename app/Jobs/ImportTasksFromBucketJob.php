@@ -15,7 +15,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Imports the tasks JSON waiting in the bucket (import-tasks) with their attachments (import-files).
+ * Imports the tasks JSON waiting in the bucket (import-jsons) with their attachments (import-files).
  * One import runs at a time, and a failed import is retried.
  */
 class ImportTasksFromBucketJob implements ShouldQueue, ShouldBeUnique
@@ -38,19 +38,17 @@ class ImportTasksFromBucketJob implements ShouldQueue, ShouldBeUnique
             throw new RuntimeException('Importing the tasks from the bucket failed');
         }
 
-        // no JSON waiting: attachments uploaded after their JSON can still be linked
+        // nothing was waiting in the bucket
         if ($result === HttpStatusEnum::NOT_FOUND) {
-            $linked = $taskImportService->linkStagedFiles();
-            if ($linked) {
-                Log::info("tasks import: {$linked} attachments linked");
-            }
             return;
         }
 
-        if ($result['imported'] || $result['errors']) {
+        $attachments = collect($result['files'])->sum(fn ($file) => $file['attachments']['stored'] ?? 0) + $result['linked'];
+        if ($result['imported'] || $result['skipped'] || $attachments || $result['errors']) {
             Log::info('tasks import', [
                 'imported' => $result['imported'],
                 'updated' => $result['skipped'],
+                'attachments stored' => $attachments,
                 'errors' => $result['errors'],
             ]);
         }

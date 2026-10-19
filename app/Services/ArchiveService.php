@@ -135,8 +135,9 @@ class ArchiveService
 
     /**
      * Monthly import of what was closed or deleted in the mobile app:
-     * - no file: imports the tasks JSON waiting in the bucket (import-tasks) and their attachments (import-files)
-     * - the app's tasks export ({"tasks": [...]}): put in the bucket's import-tasks folder, then imported the same way
+     * - no file: imports the tasks JSON waiting in the bucket (import-jsons) and their attachments (import-files);
+     *   once loaded they are kept in loaded-jsons and loaded-files
+     * - the app's tasks export ({"tasks": [...]}): put in the bucket's import-jsons folder, then imported the same way
      * - a JSON list of archive items (or {"items": [...]}): items already in the archive
      *   (same type + original_uuid + reason) are skipped, so importing the same file twice is safe
      */
