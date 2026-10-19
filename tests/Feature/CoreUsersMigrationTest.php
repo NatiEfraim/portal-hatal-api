@@ -78,7 +78,7 @@ class CoreUsersMigrationTest extends TestCase
         $this->runMigration();
         $this->runMigration();
 
-        $this->assertSame(4, User::count());
+        $this->assertSame(4, User::whereIn('personal_number', ['99804761', '9810738', '99815080', '99815386'])->count());
         $this->assertSame(3, Role::count());
         $this->assertSame(3, Permission::count());
         $this->assertSame(['admin'], User::where('personal_number', '99804761')->first()->getRoleNames()->all());

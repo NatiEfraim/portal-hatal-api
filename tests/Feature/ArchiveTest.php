@@ -151,6 +151,7 @@ class ArchiveTest extends TestCase
     public function test_admin_manages_archive_viewers(): void
     {
         $this->actAs(Role::ADMIN);
+        $viewersBefore = count($this->getJson('/api/users/archive-viewers')->json('data'));
 
         $this->postJson('/api/users/archive-viewers', [
             ['personal_number' => '7654321', 'full_name' => 'Viewer One'],
@@ -160,7 +161,10 @@ class ArchiveTest extends TestCase
         $this->assertTrue($viewer->hasRole(Role::ARCHIVE_VIEWER));
         $this->assertTrue($viewer->hasPermissionTo('view_tasks_archive'));
 
-        $this->getJson('/api/users/archive-viewers')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/users/archive-viewers')
+            ->assertOk()
+            ->assertJsonCount($viewersBefore + 1, 'data')
+            ->assertJsonFragment(['personal_number' => '7654321']);
 
         $this->deleteJson('/api/users/archive-viewers', [$viewer->uuid])->assertOk();
         $viewer->refresh();
