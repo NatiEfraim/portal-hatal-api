@@ -171,7 +171,7 @@ class TaskImportTest extends TestCase
         $this->assertSame(3, TaskNote::count());
         $this->assertSame(1, File::count());
         $this->assertSame(2, TaskHistory::count());
-        $this->assertSame(2, User::whereNotNull('personal_id')->count());
+        $this->assertSame(2, User::whereIn('personal_id', [self::CREATOR['personal_id'], self::ASSIGNEE['personal_id']])->count());
     }
 
     public function test_a_newer_export_of_the_task_replaces_its_details_and_assignees(): void
