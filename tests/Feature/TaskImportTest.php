@@ -15,14 +15,24 @@ use App\Models\TaskHistory;
 use App\Models\TaskNote;
 use App\Models\User;
 use App\Services\TaskImportService;
+use Aws\Command;
+use Aws\Exception\AwsException;
 use Carbon\Carbon;
 use Database\Seeders\RoleAndPermissionSeeder;
+use Illuminate\Filesystem\Filesystem;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
+use League\Flysystem\Config;
+use League\Flysystem\Filesystem as Flysystem;
+use League\Flysystem\Local\LocalFilesystemAdapter;
+use League\Flysystem\UnableToCopyFile;
+use League\Flysystem\UnableToMoveFile;
+use League\Flysystem\UnableToWriteFile;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -520,6 +530,72 @@ class TaskImportTest extends TestCase
         $this->assertSame('broken.zip', $response->json('data.extracted.0.zip'));
         $this->assertSame('not a valid ZIP file', $response->json('data.extracted.0.error'));
         $this->assertTrue(Storage::disk('minio')->exists('import-files/broken.zip'));
+    }
+
+    // replaces the faked minio disk with one built on the given adapter, to behave like a real S3 service
+    private function useDiskAdapter(LocalFilesystemAdapter $adapter, string $root): void
+    {
+        Storage::set('minio', new FilesystemAdapter(new Flysystem($adapter), $adapter, ['root' => $root, 'throw' => true]));
+        $this->beforeApplicationDestroyed(fn () => (new Filesystem())->deleteDirectory($root));
+    }
+
+    public function test_the_import_works_on_an_s3_that_refuses_server_side_copies(): void
+    {
+        // like the DEV S3: copy and move are refused (they ask S3 for the file's ACL first),
+        // while reads, uploads and deletes work
+        $root = storage_path('framework/testing/disks/minio-no-copy');
+        $this->useDiskAdapter(new class($root) extends LocalFilesystemAdapter {
+            public function copy(string $source, string $destination, Config $config): void
+            {
+                throw UnableToCopyFile::fromLocationTo($source, $destination);
+            }
+
+            public function move(string $source, string $destination, Config $config): void
+            {
+                throw UnableToMoveFile::fromLocationTo($source, $destination);
+            }
+        }, $root);
+
+        $this->upload([$this->task()]);
+        Storage::disk('minio')->put('import-files/task_files.zip', $this->zipWith([self::FILE . '.jpg' => 'jpeg-bytes']));
+
+        $this->getJson(self::URL)
+            ->assertOk()
+            ->assertJsonPath('data.errors', [])
+            ->assertJsonPath('data.files.0.attachments', ['stored' => 1, 'missing' => []]);
+
+        $this->assertSame('jpeg-bytes', Storage::disk('minio')->get('loaded-files/' . self::FILE . '.jpg'));
+        $this->assertSame([], $this->filesIn('import-files'));
+        $this->assertSame([], $this->filesIn('import-jsons'));
+        $this->assertCount(1, $this->filesIn('loaded-jsons'));
+        $this->assertCount(1, $this->filesIn('loaded-files/zips'));
+    }
+
+    public function test_a_refused_upload_reports_the_s3_reason_and_keeps_the_json_for_a_retry(): void
+    {
+        $root = storage_path('framework/testing/disks/minio-denied');
+        $this->useDiskAdapter(new class($root) extends LocalFilesystemAdapter {
+            public function writeStream(string $path, $contents, Config $config): void
+            {
+                if (str_starts_with($path, 'loaded-files/')) {
+                    $denied = new AwsException('Access Denied', new Command('PutObject'), ['code' => 'AccessDenied', 'message' => 'Access Denied']);
+                    throw UnableToWriteFile::atLocation($path, 'refused', $denied);
+                }
+                parent::writeStream($path, $contents, $config);
+            }
+        }, $root);
+
+        $this->upload([$this->task()]);
+        Storage::disk('minio')->put('import-files/' . self::FILE . '.jpg', 'jpeg-bytes');
+
+        $message = $this->getJson(self::URL)
+            ->assertOk()
+            ->assertJsonPath('data.files.0.failed', 1)
+            ->json('data.files.0.errors.0.message');
+
+        $this->assertStringContainsString('(AccessDenied: Access Denied)', $message);
+        $this->assertTrue(Storage::disk('minio')->exists('import-jsons/tasks.json'), 'the JSON stays to be imported again');
+        $this->assertTrue(Storage::disk('minio')->exists('import-files/' . self::FILE . '.jpg'), 'the attachment is not lost');
     }
 
     public function test_archive_import_is_for_admins_only(): void

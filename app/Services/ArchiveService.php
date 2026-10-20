@@ -243,7 +243,7 @@ class ArchiveService
                 return null;
             }
             $to = trim(config('archive.images_dir', 'archive'), '/') . '/' . $image->image_name;
-            $disk->copy($from, $to);
+            $this->StorageService->copyFile($from, $to);
             return $to;
         } catch (\Exception $e) {
             Log::error('archive image copy failed: ' . $e->getMessage());

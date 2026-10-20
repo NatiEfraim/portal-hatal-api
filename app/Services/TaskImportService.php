@@ -11,6 +11,7 @@ use App\Models\Task;
 use App\Models\TaskHistory;
 use App\Models\TaskNote;
 use App\Models\User;
+use Aws\Exception\AwsException;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
@@ -79,7 +80,7 @@ class TaskImportService
                 'tasks' => $this->summary($files->pluck('task_uuids')->flatten()->unique()->all()),
             ];
         } catch (\Exception $e) {
-            Log::error($e->getMessage());
+            Log::error($this->reason($e));
             return HttpStatusEnum::ERROR;
         }
     }
@@ -92,7 +93,7 @@ class TaskImportService
             $name = str_ends_with(strtolower($name), '.json') ? $name : 'tasks_' . now()->format('Y-m-d_H-i-s') . '.json';
             $this->StorageService->disk()->put($this->jsonsFolder() . '/' . $name, file_get_contents($upload->getRealPath()));
         } catch (\Exception $e) {
-            Log::error($e->getMessage());
+            Log::error($this->reason($e));
             return HttpStatusEnum::ERROR;
         }
 
@@ -205,7 +206,7 @@ class TaskImportService
         for ($copy = 2; $disk->exists($target); $copy++) {
             $target = "{$folder}/{$stamp}_{$copy}_" . basename($path);
         }
-        $disk->move($path, $target);
+        $this->StorageService->moveFile($path, $target);
 
         return $target;
     }
@@ -232,8 +233,8 @@ class TaskImportService
                 $result['task_uuids'][] = $task['uuid'];
             } catch (\Exception $e) {
                 $result['failed']++;
-                $result['errors'][] = ['task' => $task['uuid'] ?? "#" . ($index + 1), 'message' => $e->getMessage()];
-                Log::error("task import failed ({$path}): " . $e->getMessage());
+                $result['errors'][] = ['task' => $task['uuid'] ?? "#" . ($index + 1), 'message' => $this->reason($e)];
+                Log::error("task import failed ({$path}): " . $this->reason($e));
             }
         }
 
@@ -324,7 +325,7 @@ class TaskImportService
         $stored = $disk->exists($path);
         if ($staged) {
             // the uploaded copy leaves import-files: moved to loaded-files, or dropped when already there
-            $stored ? $disk->delete($staged) : $disk->move($staged, $path);
+            $stored ? $disk->delete($staged) : $this->StorageService->moveFile($staged, $path);
             $stored = true;
         }
 
@@ -365,7 +366,6 @@ class TaskImportService
     private function extractStagedZips(): void
     {
         $this->extracted = [];
-        $disk = $this->StorageService->disk();
         $zips = collect($this->filesIn($this->filesFolder()))->filter(fn ($path) => str_ends_with(strtolower($path), '.zip'));
 
         foreach ($zips as $path) {
@@ -375,8 +375,8 @@ class TaskImportService
                 $this->extracted[] = ['zip' => basename($path), 'files' => $files];
                 Log::info("tasks import: {$files} files unpacked from " . basename($path));
             } catch (\Exception $e) {
-                $this->extracted[] = ['zip' => basename($path), 'error' => $e->getMessage()];
-                Log::error("extracting {$path} failed: " . $e->getMessage());
+                $this->extracted[] = ['zip' => basename($path), 'error' => $this->reason($e)];
+                Log::error("extracting {$path} failed: " . $this->reason($e));
             }
         }
     }
@@ -453,6 +453,18 @@ class TaskImportService
         $user->save();
 
         return $user;
+    }
+
+    // the storage error behind a failure (e.g. S3 "AccessDenied"), so the log says why and not only what
+    private function reason(\Throwable $e): string
+    {
+        for ($previous = $e->getPrevious(); $previous; $previous = $previous->getPrevious()) {
+            if ($previous instanceof AwsException) {
+                return "{$e->getMessage()} ({$previous->getAwsErrorCode()}: {$previous->getAwsErrorMessage()})";
+            }
+        }
+
+        return $e->getPrevious() ? "{$e->getMessage()} ({$e->getPrevious()->getMessage()})" : $e->getMessage();
     }
 
     private function time(?string $value): ?Carbon

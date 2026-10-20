@@ -2,9 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\ResponseMessages;
-
 use App\Models\User;
+use App\Services\UserService;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,6 +19,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class AuthController extends Controller
 {
+    public function __construct(private UserService $UserService) {}
 
     public function login(Request $request): JsonResponse|string
     {
@@ -42,17 +42,24 @@ class AuthController extends Controller
             );
 
             $userDecoded = json_decode($userFromADFS->getBody());
+            if (is_array($userDecoded)) {
+                $userDecoded = $userDecoded[0] ?? null;
+            }
+            if (is_null($userDecoded)) {
+                return response()->json(["errors" => ["message" => 'המשתמש לא קיים במערכת']], Response::HTTP_FORBIDDEN);
+            }
+
             $personalNumber = $userDecoded->personal_number ?? null;
             if (!is_null($personalNumber)) {
-                $user = User::where('personal_number', $personalNumber)->first();
-                if (is_null($user)) {
-                    return response()->json(["message" => ResponseMessages::SUCCESS_ACTION, "user" => null], Response::HTTP_OK);
-                }
+                // the number in the user name (ARMY\c9810738) may be how the portal stores the person
+                $usernameNumber = preg_match('/(\d+)$/', (string) ($userDecoded->username ?? ''), $match) ? $match[1] : null;
+                $user = $this->UserService->findForLogin([(string) $personalNumber, $usernameNumber])
+                    ?? $this->UserService->createFromVatican((string) $personalNumber)
+                    ?? $this->UserService->createUser((string) $personalNumber);
             } else {
                 return response()->json('מספר אישי לא תקין', Response::HTTP_NOT_FOUND);
             }
 
-            // revoking old token before creating a new one.
             Token::where('user_id', $user->id)->update(['revoked' => true]);
             $tokenName = config('auth.access_token_name');
             $token = $user->createToken($tokenName);
@@ -67,6 +74,7 @@ class AuthController extends Controller
             foreach ($permissions as $permission) {
                 $userPermissions[] = $permission->name;
             }
+
             return response()->json(
                 [
                     "full name" => $user->full_name,

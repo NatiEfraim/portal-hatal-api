@@ -72,6 +72,38 @@ class StorageService
         return $path;
     }
 
+    /**
+     * Copies by reading and uploading again: the disk's copy() asks S3 for the ACL first, which DEV S3 refuses.
+     *
+     * @throws RuntimeException when the upload fails
+     */
+    public function copyFile(string $from, string $to): void
+    {
+        $source = $this->disk()->readStream($from);
+        $buffer = fopen('php://temp', 'w+b');
+
+        try {
+            stream_copy_to_stream($source, $buffer);
+            rewind($buffer);
+            if (!$this->disk()->put($to, $buffer)) {
+                throw new RuntimeException("Failed to copy {$from} to {$to} on {$this->diskName()}");
+            }
+        } finally {
+            foreach ([$source, $buffer] as $stream) {
+                if (is_resource($stream)) {
+                    fclose($stream);
+                }
+            }
+        }
+    }
+
+    /** Moves a file inside the bucket (see copyFile). */
+    public function moveFile(string $from, string $to): void
+    {
+        $this->copyFile($from, $to);
+        $this->disk()->delete($from);
+    }
+
     public function deleteImage(?string $imageName): void
     {
         if ($imageName) {
