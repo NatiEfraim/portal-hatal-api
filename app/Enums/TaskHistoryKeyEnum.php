@@ -10,6 +10,8 @@ enum TaskHistoryKeyEnum: string
     case ASSIGNEES = 'assignees';
     case STATUS = 'status';
     case NOTE = 'note';
+    case REQUESTED_DUE_AT = 'requested_due_at';
+    case DUE_DATE_REQUEST_STATUS = 'due_date_request_status';
 
     public function label(): string
     {
@@ -20,6 +22,8 @@ enum TaskHistoryKeyEnum: string
             self::ASSIGNEES => 'מבצעים',
             self::STATUS => 'סטטוס',
             self::NOTE => 'הערה',
+            self::REQUESTED_DUE_AT => 'תאריך יעד מבוקש',
+            self::DUE_DATE_REQUEST_STATUS => 'בקשת שינוי תאריך יעד',
         };
     }
 }

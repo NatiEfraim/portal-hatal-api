@@ -15,11 +15,11 @@ class UsersSeeder extends Seeder
     public function run(): void
     {
         $users = [
-            ['personal_number' => '99804761', 'full_name' => 'רועי סחייק', 'role' => Role::ADMIN],
-            ['personal_number' => '9810738', 'full_name' => 'נתנאל אפרים', 'role' => Role::ADMIN],
+            ['personal_number' => '99804761', 'personal_id' => '206094468', 'full_name' => 'רועי סחייק', 'role' => Role::ADMIN],
+            ['personal_number' => '99810738', 'personal_id' => '315552810', 'full_name' => 'נתנאל רפאל אפרים', 'role' => Role::ADMIN],
             ['personal_number' => '99802210', 'personal_id' => '057723439', 'full_name' => 'משה כרמל', 'role' => Role::ADMIN],
             ['personal_number' => '99801758', 'full_name' => 'לירן אסלן', 'role' => Role::ARCHIVE_VIEWER],
-            ['personal_number' => '99815080', 'full_name' => 'ליאון לב', 'role' => Role::USER],
+            ['personal_number' => '99815080', 'personal_id' => '325639797', 'full_name' => 'ליאון לב', 'role' => Role::USER],
             ['personal_number' => '99815386', 'full_name' => 'דניאל יצחק קם', 'role' => Role::ARCHIVE_VIEWER],
         ];
 

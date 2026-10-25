@@ -11,7 +11,9 @@ use App\Models\ArchiveItem;
 use App\Models\File;
 use App\Models\Task;
 use App\Models\TaskAssignee;
+use App\Models\TaskDueDateRequest;
 use App\Models\TaskHistory;
+use App\Models\TaskManager;
 use App\Models\TaskNote;
 use App\Models\User;
 use App\Services\TaskImportService;
@@ -312,6 +314,148 @@ class TaskImportTest extends TestCase
             'size' => null,
             'imported' => true,
         ], $attachment, 'a link to the stored file, without the internal path');
+    }
+
+    private function dueDateRequest(array $overrides = []): array
+    {
+        return array_merge([
+            'uuid' => 'dddddddd-0000-4000-8000-000000000001',
+            'status' => 'approved',
+            'note' => 'לא אספיק',
+            'review_note' => null,
+            'requester' => self::ASSIGNEE,
+            'reviewer' => self::CREATOR,
+            'original_due_at' => '2026-10-28 00:00:00',
+            'requested_due_at' => '2026-10-29 00:00:00',
+            'created_at' => '2026-10-15 09:12:00',
+            'updated_at' => '2026-10-15 09:13:00',
+        ], $overrides);
+    }
+
+    public function test_it_imports_the_managers_and_the_due_date_requests_of_the_task(): void
+    {
+        $this->upload([$this->task([
+            'managers' => [self::CREATOR, self::OTHER],
+            'due_date_requests' => [$this->dueDateRequest()],
+        ])]);
+        $this->getJson(self::URL)->assertOk()->assertJsonPath('data.files.0.failed', 0);
+
+        $task = Task::where('uuid', self::TASK)->firstOrFail();
+        $this->assertEqualsCanonicalizing(
+            [self::CREATOR['personal_id'], self::OTHER['personal_id']],
+            $task->managers->pluck('personal_id')->all()
+        );
+        $this->assertNotNull(TaskManager::first()->uuid);
+
+        $request = $task->dueDateRequests->sole();
+        $this->assertSame('approved', $request->status);
+        $this->assertSame('לא אספיק', $request->note);
+        $this->assertSame(self::ASSIGNEE['personal_id'], $request->requester->personal_id);
+        $this->assertSame(self::CREATOR['personal_id'], $request->reviewer->personal_id);
+        $this->assertSame('2026-10-28 00:00:00', $request->original_due_at->utc()->toDateTimeString());
+        $this->assertSame('2026-10-29 00:00:00', $request->requested_due_at->utc()->toDateTimeString());
+        $this->assertSame('2026-10-15 09:12:00', $request->created_at->utc()->toDateTimeString(), 'export timestamps (UTC) are kept');
+    }
+
+    public function test_importing_the_managers_and_requests_twice_does_not_duplicate_them(): void
+    {
+        $extra = ['managers' => [self::CREATOR, self::OTHER], 'due_date_requests' => [$this->dueDateRequest()]];
+        $this->upload([$this->task($extra)]);
+        $this->getJson(self::URL)->assertOk();
+
+        $this->upload([$this->task($extra)]);
+        $this->getJson(self::URL)->assertOk()->assertJsonPath('data.files.0.updated', 1);
+
+        $this->assertSame(2, TaskManager::count());
+        $this->assertSame(1, TaskDueDateRequest::count());
+    }
+
+    public function test_a_newer_export_replaces_the_managers_and_updates_the_request_but_an_older_one_keeps_them(): void
+    {
+        $this->upload([$this->task([
+            'managers' => [self::CREATOR, self::OTHER],
+            'due_date_requests' => [$this->dueDateRequest(['status' => 'pending_approval'])],
+        ])]);
+        $this->getJson(self::URL)->assertOk();
+
+        // an export from an app version without the managers list
+        $this->upload([$this->task()]);
+        $this->getJson(self::URL)->assertOk();
+        $this->assertSame(2, TaskManager::count(), 'no "managers" list: the managers stay');
+        $this->assertSame('pending_approval', TaskDueDateRequest::sole()->status);
+
+        $this->upload([$this->task([
+            'managers' => [self::OTHER],
+            'due_date_requests' => [$this->dueDateRequest(['status' => 'approved', 'review_note' => 'בסדר'])],
+        ])]);
+        $this->getJson(self::URL)->assertOk();
+
+        $task = Task::where('uuid', self::TASK)->firstOrFail();
+        $this->assertSame([self::OTHER['personal_id']], $task->managers->pluck('personal_id')->all());
+        $this->assertSame(1, TaskDueDateRequest::count());
+        $this->assertSame(['approved', 'בסדר'], [TaskDueDateRequest::sole()->status, TaskDueDateRequest::sole()->review_note]);
+    }
+
+    public function test_an_invalid_due_date_request_fails_only_its_task(): void
+    {
+        $this->upload([
+            $this->task(['due_date_requests' => [$this->dueDateRequest(['requested_due_at' => 'not a date'])]]),
+            $this->task(['uuid' => 'aaaaaaaa-0000-4000-8000-000000000002', 'notes' => [], 'history' => []]),
+        ]);
+
+        $this->getJson(self::URL)
+            ->assertOk()
+            ->assertJsonPath('data.files.0.created', 1)
+            ->assertJsonPath('data.files.0.failed', 1);
+        $this->assertSame(0, TaskDueDateRequest::count());
+    }
+
+    public function test_the_web_archive_shows_the_managers_and_the_due_date_requests(): void
+    {
+        $history = $this->task()['history'];
+        $history[] = [
+            'uuid' => 'cccccccc-0000-4000-8000-000000000004',
+            'actor_type' => 'user',
+            'user' => self::ASSIGNEE,
+            'changes' => [
+                ['key' => 'due_date_request_status', 'old_value' => null, 'new_value' => 'pending_approval'],
+                ['key' => 'requested_due_at', 'old_value' => null, 'new_value' => '2026-10-29T00:00:00.000000Z'],
+                ['key' => 'note', 'old_value' => null, 'new_value' => 'לא אספיק'],
+            ],
+            'created_at' => '2026-10-15 09:12:00',
+        ];
+        $this->upload([$this->task([
+            'history' => $history,
+            'managers' => [self::CREATOR, self::OTHER],
+            'due_date_requests' => [$this->dueDateRequest()],
+        ])]);
+        $this->getJson(self::URL)->assertOk();
+
+        $this->actAsAdmin();
+
+        $payload = $this->getJson('/api/archive?type=task')->assertOk()->json('data.0.payload');
+
+        $this->assertEqualsCanonicalizing([self::CREATOR['full_name'], self::OTHER['full_name']], $payload['managers']);
+        $this->assertSame(
+            [[
+                'requested_by' => self::ASSIGNEE['full_name'],
+                'reviewed_by' => self::CREATOR['full_name'],
+                'status' => 'אושרה',
+                'original_due_at' => Carbon::parse('2026-10-28 00:00:00', 'UTC')->setTimezone(config('app.timezone'))->toIso8601String(),
+                'requested_due_at' => Carbon::parse('2026-10-29 00:00:00', 'UTC')->setTimezone(config('app.timezone'))->toIso8601String(),
+                'note' => 'לא אספיק',
+                'review_note' => null,
+                'at' => Carbon::parse('2026-10-15 09:12:00', 'UTC')->setTimezone(config('app.timezone'))->toIso8601String(),
+            ]],
+            $payload['due_date_requests']
+        );
+
+        $entry = collect($payload['history'])->firstWhere('what', 'בקשת שינוי תאריך יעד, תאריך יעד מבוקש, הערה');
+        $this->assertNotNull($entry, 'the request keys have Hebrew labels, not the raw keys');
+        $this->assertSame(
+            'בקשת שינוי תאריך יעד: — ← ממתינה לאישור · תאריך יעד מבוקש: — ← 29/10/2026 · הערה: לא אספיק',
+            $entry['detail']
+        );
     }
 
     public function test_a_task_that_is_still_open_is_not_archived(): void

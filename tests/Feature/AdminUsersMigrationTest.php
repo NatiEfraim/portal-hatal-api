@@ -35,7 +35,7 @@ class AdminUsersMigrationTest extends TestCase
         $this->assertSame(['admin'], $moshe->getRoleNames()->all());
         $this->assertTrue($moshe->hasPermissionTo('manage_users'));
         $this->assertSame(
-            User::where('personal_number', '9810738')->sole()->getRoleNames()->all(),
+            User::where('personal_number', '99810738')->sole()->getRoleNames()->all(),
             $moshe->getRoleNames()->all(),
             'the same role as נתנאל אפרים'
         );

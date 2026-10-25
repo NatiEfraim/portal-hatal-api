@@ -44,6 +44,18 @@ class Task extends Model
             ->withTimestamps();
     }
 
+    public function managers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'task_managers')
+            ->using(TaskManager::class)
+            ->withTimestamps();
+    }
+
+    public function dueDateRequests(): HasMany
+    {
+        return $this->hasMany(TaskDueDateRequest::class);
+    }
+
     public function notes(): HasMany
     {
         return $this->hasMany(TaskNote::class);

@@ -3,11 +3,13 @@
 namespace App\Services;
 
 use App\Enums\TaskActorTypeEnum;
+use App\Enums\TaskDueDateRequestStatusEnum;
 use App\Enums\TaskHistoryKeyEnum;
 use App\Enums\TaskStatusEnum;
 use App\Models\ArchiveItem;
 use App\Models\File;
 use App\Models\Task;
+use App\Models\TaskDueDateRequest;
 use App\Models\TaskHistory;
 use App\Models\TaskNote;
 use App\Models\User;
@@ -16,7 +18,7 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * Keeps the archive entry of a closed task, in the payload format the web archive page shows
- * (status, creator, assignees, chat, history).
+ * (status, creator, assignees, managers, due date requests, chat, history).
  */
 class TaskArchiveService
 {
@@ -28,6 +30,10 @@ class TaskArchiveService
         $task->load([
             'creator',
             'assignees',
+            'managers',
+            'dueDateRequests' => fn ($query) => $query->orderBy('created_at')->orderBy('id'),
+            'dueDateRequests.requester',
+            'dueDateRequests.reviewer',
             'notes' => fn ($query) => $query->orderBy('created_at')->orderBy('id'),
             'notes.user',
             'notes.files',
@@ -50,6 +56,8 @@ class TaskArchiveService
                 'due_at' => $task->due_at?->toIso8601String(),
                 'closed_at' => $task->closed_at?->toIso8601String(),
                 'assignees' => $task->assignees->pluck('full_name')->filter()->values()->all(),
+                'managers' => $task->managers->pluck('full_name')->filter()->values()->all(),
+                'due_date_requests' => $task->dueDateRequests->map(fn (TaskDueDateRequest $request) => $this->dueDateRequestEntry($request))->all(),
                 'chat' => $task->notes->map(fn (TaskNote $note) => [
                     'who' => $this->who($note->user, $note->actor_type),
                     'at' => $note->created_at?->toIso8601String(),
@@ -76,6 +84,20 @@ class TaskArchiveService
         }
 
         return $item;
+    }
+
+    private function dueDateRequestEntry(TaskDueDateRequest $request): array
+    {
+        return [
+            'requested_by' => $request->requester?->full_name ?? self::UNKNOWN_USER,
+            'reviewed_by' => $request->reviewer?->full_name,
+            'status' => TaskDueDateRequestStatusEnum::tryFrom($request->status)?->displayName() ?? $request->status,
+            'original_due_at' => $request->original_due_at?->toIso8601String(),
+            'requested_due_at' => $request->requested_due_at?->toIso8601String(),
+            'note' => $request->note,
+            'review_note' => $request->review_note,
+            'at' => $request->created_at?->toIso8601String(),
+        ];
     }
 
     private function historyEntry(TaskHistory $history, array $names): array
@@ -115,11 +137,12 @@ class TaskArchiveService
 
         return match ($key) {
             TaskHistoryKeyEnum::STATUS => TaskStatusEnum::tryFrom((string) $value)?->displayName() ?? (string) $value,
-            TaskHistoryKeyEnum::DUE_AT => rescue(
+            TaskHistoryKeyEnum::DUE_AT, TaskHistoryKeyEnum::REQUESTED_DUE_AT => rescue(
                 fn () => Carbon::parse($value)->setTimezone(config('app.timezone'))->format('d/m/Y'),
                 (string) $value,
                 false
             ),
+            TaskHistoryKeyEnum::DUE_DATE_REQUEST_STATUS => TaskDueDateRequestStatusEnum::tryFrom((string) $value)?->displayName() ?? (string) $value,
             TaskHistoryKeyEnum::ASSIGNEES => collect((array) $value)->map(fn ($uuid) => $names[$uuid] ?? self::UNKNOWN_USER)->implode(', '),
             default => is_array($value) ? implode(', ', $value) : (string) $value,
         };

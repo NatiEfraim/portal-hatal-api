@@ -8,6 +8,7 @@ use App\Enums\TaskActorTypeEnum;
 use App\Enums\TaskStatusEnum;
 use App\Models\File;
 use App\Models\Task;
+use App\Models\TaskDueDateRequest;
 use App\Models\TaskHistory;
 use App\Models\TaskNote;
 use App\Models\User;
@@ -273,6 +274,29 @@ class TaskImportService
                 ],
             ])->all());
 
+            // an export without the "managers" list (an older app version) leaves the managers as they are
+            if (isset($data['managers'])) {
+                $task->managers()->sync(collect($data['managers'])->mapWithKeys(fn ($manager) => [
+                    $this->user($manager)->id => [],
+                ])->all());
+            }
+
+            foreach ($data['due_date_requests'] ?? [] as $requestData) {
+                $request = TaskDueDateRequest::firstOrNew(['uuid' => $requestData['uuid']]);
+                $this->saveAsIs($request, [
+                    'task_id' => $task->id,
+                    'requested_by' => $this->user($requestData['requester'] ?? null)?->id,
+                    'reviewed_by' => $this->user($requestData['reviewer'] ?? null)?->id,
+                    'status' => $requestData['status'],
+                    'original_due_at' => $this->time($requestData['original_due_at']),
+                    'requested_due_at' => $this->time($requestData['requested_due_at']),
+                    'note' => $requestData['note'] ?? null,
+                    'review_note' => $requestData['review_note'] ?? null,
+                    'created_at' => $this->time($requestData['created_at'] ?? null) ?? $task->created_at,
+                    'updated_at' => $this->time($requestData['updated_at'] ?? null) ?? $task->created_at,
+                ]);
+            }
+
             foreach ($data['notes'] ?? [] as $noteData) {
                 $note = TaskNote::withTrashed()->firstOrNew(['uuid' => $noteData['uuid']]);
                 $this->saveAsIs($note, [
@@ -525,6 +549,19 @@ class TaskImportService
             'assignees.*.personal_id' => ['required', 'string'],
             'assignees.*.assigned_at' => ['nullable', 'date'],
             'assignees.*.finished_at' => ['nullable', 'date'],
+            'managers' => ['nullable', 'array'],
+            'managers.*.personal_id' => ['required', 'string'],
+            'due_date_requests' => ['nullable', 'array'],
+            'due_date_requests.*.uuid' => ['required', 'uuid'],
+            'due_date_requests.*.status' => ['required', 'string', 'max:255'],
+            'due_date_requests.*.original_due_at' => ['required', 'date'],
+            'due_date_requests.*.requested_due_at' => ['required', 'date'],
+            'due_date_requests.*.note' => ['nullable', 'string'],
+            'due_date_requests.*.review_note' => ['nullable', 'string'],
+            'due_date_requests.*.requester.personal_id' => ['nullable', 'string'],
+            'due_date_requests.*.reviewer.personal_id' => ['nullable', 'string'],
+            'due_date_requests.*.created_at' => ['nullable', 'date'],
+            'due_date_requests.*.updated_at' => ['nullable', 'date'],
             'notes' => ['nullable', 'array'],
             'notes.*.uuid' => ['required', 'uuid'],
             'notes.*.note' => ['nullable', 'string'],
