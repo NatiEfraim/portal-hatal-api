@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\FileTypeEnum;
 use App\Enums\HttpStatusEnum;
+use App\Enums\ImportedFilePrefixEnum;
 use App\Enums\TaskActorTypeEnum;
 use App\Enums\TaskStatusEnum;
 use App\Models\File;
@@ -156,12 +157,12 @@ class TaskImportService
         return $this->attachments['stored'];
     }
 
-    private function jsonsFolder(): string
+    public function jsonsFolder(): string
     {
         return trim(config('filesystems.import_jsons_dir', 'import-jsons'), '/');
     }
 
-    private function filesFolder(): string
+    public function filesFolder(): string
     {
         return trim(config('filesystems.import_files_dir', 'import-files'), '/');
     }
@@ -171,7 +172,7 @@ class TaskImportService
         return trim(config('filesystems.loaded_jsons_dir', 'loaded-jsons'), '/');
     }
 
-    private function loadedFilesFolder(): string
+    public function loadedFilesFolder(): string
     {
         return trim(config('filesystems.loaded_files_dir', 'loaded-files'), '/');
     }
@@ -198,12 +199,12 @@ class TaskImportService
     }
 
     // moves a processed file out of its import folder, keeping it as a backup under a dated name
-    // (never overwriting an earlier backup)
+    // (never overwriting an earlier backup); a file pulled from FTP already has its dated name
     private function backup(string $path, string $folder): string
     {
         $disk = $this->StorageService->disk();
         $stamp = now()->format('Y-m-d_H-i-s');
-        $target = "{$folder}/{$stamp}_" . basename($path);
+        $target = $folder . '/' . (ImportedFilePrefixEnum::uuidIn(basename($path)) ? '' : "{$stamp}_") . basename($path);
         for ($copy = 2; $disk->exists($target); $copy++) {
             $target = "{$folder}/{$stamp}_{$copy}_" . basename($path);
         }
@@ -344,7 +345,7 @@ class TaskImportService
         $mimeType = $data['mime_type'] ?? ($staged ? $disk->mimeType($staged) : null);
 
         $path = $staged
-            ? $this->storedPath($data['uuid'], $staged)
+            ? $this->stagedTarget($data['uuid'], $staged)
             : ($file->path ?? $this->storedPath($data['uuid'], $data['name']));
         $stored = $disk->exists($path);
         if ($staged) {
@@ -371,6 +372,14 @@ class TaskImportService
         }
     }
 
+    // an attachment pulled from FTP keeps its generated name in loaded-files
+    private function stagedTarget(string $uuid, string $staged): string
+    {
+        return ImportedFilePrefixEnum::uuidIn(basename($staged))
+            ? $this->loadedFilesFolder() . '/' . basename($staged)
+            : $this->storedPath($uuid, $staged);
+    }
+
     private function storedPath(string $uuid, string $nameWithExtension): string
     {
         $extension = preg_replace('/[^a-z0-9]/', '', strtolower(pathinfo($nameWithExtension, PATHINFO_EXTENSION)));
@@ -382,7 +391,7 @@ class TaskImportService
     private function listStagedFiles(): array
     {
         return collect($this->filesIn($this->filesFolder()))
-            ->mapWithKeys(fn ($path) => [strtolower(pathinfo($path, PATHINFO_FILENAME)) => $path])
+            ->mapWithKeys(fn ($path) => [ImportedFilePrefixEnum::uuidIn(basename($path)) ?? strtolower(pathinfo($path, PATHINFO_FILENAME)) => $path])
             ->all();
     }
 

@@ -15,6 +15,7 @@ Route::get("user", [UserController::class, 'user'])->middleware(['auth:api']);
 
 // testing only - no middleware
 Route::get("users/testing-import-tasks", [UserController::class, 'testingImportTasks']);
+Route::get("test-ftp", [ArchiveController::class, 'importFtp']);
 
 Route::controller(WebsiteController::class)
     ->prefix("websites")
@@ -61,4 +62,5 @@ Route::controller(ArchiveController::class)
         Route::get("/{uuid}", "show")->middleware('role:admin|archive_viewer');
         Route::post("/import", "import")->middleware('role:admin');
         Route::post("/files", "importFiles")->middleware('role:admin');
+        Route::post("/ftp", "importFtp")->middleware('role:admin');
     });

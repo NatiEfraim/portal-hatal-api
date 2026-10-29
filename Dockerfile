@@ -66,8 +66,11 @@ RUN sed -i 's/memory_limit = .*/memory_limit = 256M/' /usr/local/etc/php/php.ini
 # Configure GD with additional support
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp
 
-# Install PHP extensions
-RUN docker-php-ext-install pdo pdo_mysql gd zip
+# Configure FTP with TLS support (FTPS, FTP_SSL=true)
+RUN docker-php-ext-configure ftp --with-ftp-ssl
+
+# Install PHP extensions (ftp: required by league/flysystem-ftp, the FTP import)
+RUN docker-php-ext-install pdo pdo_mysql gd zip ftp
 
 # Install Composer globally
 RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer

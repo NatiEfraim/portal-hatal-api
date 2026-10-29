@@ -71,6 +71,26 @@ return [
             'use_path_style_endpoint' => filter_var(env('MINIO_USE_PATH_STYLE_ENDPOINT', true), FILTER_VALIDATE_BOOL),
             'throw' => true,
         ],
+        // The FTP server the mobile app leaves its exports on (see services.digital-hatch)
+        'digital-hatch' => [
+            'driver' => 'ftp',
+            'host' => env('HATCH_FTP_HOST'),
+            'username' => env('HATCH_FTP_USERNAME'),
+            'password' => env('HATCH_FTP_PASSWORD'),
+            'port' => (int) env('HATCH_FTP_PORT', 21),
+            'root' => env('HATCH_FTP_ROOT', ''), // e.g. /path/to/root
+            'ignorePassiveAddress' => true,
+            'passive' => filter_var(env('HATCH_FTP_PASSIVE', true), FILTER_VALIDATE_BOOL),
+            'ssl' => filter_var(env('HATCH_FTP_SSL', false), FILTER_VALIDATE_BOOL),
+            'timeout' => (int) env('HATCH_FTP_TIMEOUT', 30),
+            'throw' => true,
+        ],
+        // A folder on this machine that stands in for the FTP server while testing (HATCH_IMPORT_DISK=digital-hatch-local)
+        'digital-hatch-local' => [
+            'driver' => 'local',
+            'root' => env('DIGITAL_HATCH_IMPORT_PATH', storage_path('app/ftp')),
+            'throw' => true,
+        ],
 
     ],
 

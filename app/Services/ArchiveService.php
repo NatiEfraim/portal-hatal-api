@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\HttpStatusEnum;
 use App\Http\Resources\ArchiveItemResource;
 use App\Jobs\ImportTasksFromBucketJob;
+use App\Jobs\ImportTasksFromFtpJob;
 use App\Models\ArchiveItem;
 use App\Models\Image;
 use Illuminate\Support\Facades\Validator;
@@ -15,11 +16,14 @@ use Illuminate\Support\Facades\Log;
 
 class ArchiveService
 {
-    public function __construct(private StorageService $StorageService, private TaskImportService $TaskImportService) {}
+    public function __construct(private StorageService $StorageService, private TaskImportService $TaskImportService, private FtpImportService $FtpImportService) {}
 
     private function isAdmin(): bool
     {
-        return (bool) Auth::user()?->hasRole(\App\Enums\Role::ADMIN->value);
+        /** @var \App\Models\User|null $user */
+        $user = Auth::user();
+
+        return (bool) $user?->hasRole(\App\Enums\Role::ADMIN->value);
     }
 
     /* ------------------------------------------------------------------ */
@@ -228,6 +232,24 @@ class ArchiveService
             Log::error('queueing the tasks import failed: ' . $e->getMessage());
             return false;
         }
+    }
+
+    /** Queues the import of the files waiting on the FTP server. */
+    public function queueFtpImport(): bool
+    {
+        try {
+            ImportTasksFromFtpJob::dispatch();
+            return true;
+        } catch (\Exception $e) {
+            Log::error($e->getMessage());
+            return false;
+        }
+    }
+
+    /** Pulls the files waiting on the FTP server into the bucket and imports them. */
+    public function importFromFtp()
+    {
+        return $this->FtpImportService->importFromFtp();
     }
 
     /** Keeps a copy of an image that is about to be deleted (shown in the archive). Returns the copy's path, or null. */

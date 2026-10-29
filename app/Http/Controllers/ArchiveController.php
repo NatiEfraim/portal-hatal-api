@@ -73,6 +73,26 @@ class ArchiveController extends Controller
     }
 
     /**
+     * @OA\Post(path="/api/archive/ftp", operationId="import archive from ftp", tags={"Archive"},
+     *      summary="Pulls the tasks JSON, images and PDFs waiting on the FTP server into the bucket and imports them; a backup is kept in loaded-jsons / loaded-files as PrtlHatal_<uuid>_<day>_<H>_<M>_<S>.<extension>",
+     *      @OA\Response(response=200, description="הפעולה התבצעה בהצלחה"),
+     *      @OA\Response(response=404, description="לא נמצאו קבצים לייבוא בשרת ה-FTP"),
+     *      @OA\Response(response=503, description="החיבור לשרת ה-FTP לא הוגדר"))
+     */
+    public function importFtp()
+    {
+        $result = $this->ArchiveService->importFromFtp();
+        if ($result instanceof HttpStatusEnum) {
+            return match ($result) {
+                HttpStatusEnum::NOT_FOUND => response()->json(['message' => ResponseMessages::FTP_IMPORT_FILE_NOT_FOUND], Response::HTTP_NOT_FOUND),
+                HttpStatusEnum::MISSING => response()->json(['message' => ResponseMessages::FTP_NOT_CONFIGURED], Response::HTTP_SERVICE_UNAVAILABLE),
+                default => response()->json(['message' => ResponseMessages::ERROR_OCCURRED], Response::HTTP_INTERNAL_SERVER_ERROR),
+            };
+        }
+        return response()->json(['message' => ResponseMessages::SUCCESS_ACTION, 'data' => $result], Response::HTTP_OK);
+    }
+
+    /**
      * @OA\Post(path="/api/archive/files", operationId="import archive files", tags={"Archive"},
      *      summary="Monthly import of the tasks' chat files (multipart, files[]: images, documents or ZIP archives). Files named <file uuid>.<extension> are linked to their task",
      *      @OA\Response(response=200, description="הפעולה התבצעה בהצלחה"),
