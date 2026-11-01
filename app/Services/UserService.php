@@ -61,7 +61,6 @@ class UserService
                         $userData->removeRole(Role::USER);
                         $userData->revokePermissionTo(Permission::VIEW_WEBSITE);
                     }
-                    // an archive viewer that becomes an admin keeps a single role
                     if ($userData->hasRole(Role::ARCHIVE_VIEWER)) {
                         $userData->removeRole(Role::ARCHIVE_VIEWER);
                     }
@@ -90,7 +89,6 @@ class UserService
             DB::beginTransaction();
             $logged_user = Auth::user();
             foreach ($admins as $admin) {
-                // only admins can lose the admin role; regular users and archive viewers are left as they are
                 if ($admin->hasRole(Role::USER) || $admin->hasRole(Role::ARCHIVE_VIEWER)) {
                     continue;
                 }
@@ -106,7 +104,6 @@ class UserService
                 $admin->assignRole(Role::USER);
                 $admin->givePermissionTo(Permission::VIEW_WEBSITE);
                 $admin->save();
-                // the removed admin is recorded in the archive
                 $this->ArchiveService->record('admin', $admin->full_name ?? $admin->personal_number, [
                     'full_name' => $admin->full_name,
                     'personal_number' => $admin->personal_number,
@@ -120,8 +117,6 @@ class UserService
             return HttpStatusEnum::ERROR;
         }
     }
-
-    /* ---------- archive viewers: regular users that can also view the tasks archive ---------- */
 
     public function getArchiveViewers()
     {
@@ -150,7 +145,6 @@ class UserService
                 if (is_null($userData)) {
                     $userData = User::create(["personal_number" => $user['personal_number'], "full_name" => $user['full_name']]);
                 }
-                // admins already see everything; existing viewers need nothing
                 if ($userData->hasRole(Role::ADMIN) || $userData->hasRole(Role::ARCHIVE_VIEWER)) {
                     continue;
                 }

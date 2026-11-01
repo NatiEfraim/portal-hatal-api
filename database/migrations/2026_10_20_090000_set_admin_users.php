@@ -12,11 +12,11 @@ use Spatie\Permission\PermissionRegistrar;
 
 return new class extends Migration
 {
-    // looked up by personal_id, then personal_number, so existing users are updated, never duplicated
     private const ADMINS = [
         ['personal_number' => '99802210', 'personal_id' => '057723439', 'full_name' => 'משה כרמל'],
     ];
 
+    /** Makes the listed people admins (created when missing); a failure is rethrown so the migration runs again. */
     public function up(): void
     {
         try {
@@ -29,7 +29,6 @@ return new class extends Migration
             });
         } catch (\Throwable $e) {
             Log::error('set admin users migration failed: ' . $e->getMessage());
-            // rethrown so the migration is not marked as done and runs again on the next migrate
             throw $e;
         }
 
@@ -48,8 +47,7 @@ return new class extends Migration
         $role->givePermissionTo(Permission::firstOrCreate(['name' => EnumsPermission::MANAGE_USERS->value]));
     }
 
-    // the tasks import creates app users by personal_id only, so that account is completed first;
-    // the user is left with the admin role only, like the core admins
+    /** Completes the account the tasks import created by personal_id (or creates it) and leaves it with the admin role only. */
     private function makeAdmin(string $personalNumber, string $personalId, string $fullName): void
     {
         $user = User::where('personal_id', $personalId)->first()

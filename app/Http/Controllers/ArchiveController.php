@@ -54,7 +54,7 @@ class ArchiveController extends Controller
 
     /**
      * @OA\Post(path="/api/archive/import", operationId="import archive", tags={"Archive"},
-     *      summary="Monthly import from the mobile app: without a file, imports the tasks JSON and attachments waiting in the bucket (import-jsons, import-files); with a file (multipart, field: file), imports that export",
+     *      summary="Monthly import from the mobile app: the files waiting in the bucket, or an uploaded export",
      *      @OA\Response(response=200, description="הפעולה התבצעה בהצלחה"),
      *      @OA\Response(response=404, description="לא נמצא קובץ JSON לייבוא משימות בתיקיית import-jsons"),
      *      @OA\Response(response=422, description="קובץ הייבוא אינו תקין"))
@@ -74,7 +74,7 @@ class ArchiveController extends Controller
 
     /**
      * @OA\Post(path="/api/archive/ftp", operationId="import archive from ftp", tags={"Archive"},
-     *      summary="Pulls the tasks JSON, images and PDFs waiting on the FTP server into the bucket and imports them; only files named PrtlHatal_<uuid>_<day>_<H>_<M>_<S>.json (the tasks JSON) or PrtlHatalFiles_<uuid>_<day>_<H>_<M>_<S>.<extension> (images and PDFs) are read (any other file on the server is left alone), each one once; a backup is kept in loaded-jsons / loaded-files",
+     *      summary="Imports the tasks JSON (PrtlHatal_...) and the images / PDFs (PrtlHatalFiles_...) waiting on the FTP server",
      *      @OA\Response(response=200, description="הפעולה התבצעה בהצלחה"),
      *      @OA\Response(response=404, description="לא נמצאו קבצים לייבוא בשרת ה-FTP"),
      *      @OA\Response(response=503, description="החיבור לשרת ה-FTP לא הוגדר"))
@@ -94,7 +94,7 @@ class ArchiveController extends Controller
 
     /**
      * @OA\Post(path="/api/archive/files", operationId="import archive files", tags={"Archive"},
-     *      summary="Monthly import of the tasks' chat files (multipart, files[]: images, documents or ZIP archives). Files named <file uuid>.<extension> are linked to their task",
+     *      summary="Monthly import of the tasks' chat files (images, documents or ZIP archives)",
      *      @OA\Response(response=200, description="הפעולה התבצעה בהצלחה"),
      *      @OA\Response(response=422, description="סוג הקובץ אינו נתמך"))
      */

@@ -45,9 +45,6 @@ class AuthController extends Controller
      *          description="אירעה שגיאה",
      *      ),
      * )
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\JsonResponse
      */
     public function login(Request $request)
     {

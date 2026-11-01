@@ -7,10 +7,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
-/**
- * Testing only: leaves a random tasks JSON and the image its chat refers to in the FTP folder, named like the mobile
- * app names them (PrtlHatal_<uuid>_<day>_<H>_<M>_<S>.json and PrtlHatalFiles_<uuid>_<day>_<H>_<M>_<S>.png).
- */
+/** Testing only: leaves a random tasks JSON and the image its chat refers to in the FTP folder, named like the mobile app names them. */
 class MakeFtpSampleCommand extends Command
 {
     protected $signature = 'archive:make-ftp-sample';
@@ -81,7 +78,7 @@ class MakeFtpSampleCommand extends Command
         ];
     }
 
-    // a small random picture, so it is easy to tell the samples apart
+    /** A small random picture, so the samples are easy to tell apart. */
     private function image(string $label): string
     {
         $picture = imagecreatetruecolor(320, 200);

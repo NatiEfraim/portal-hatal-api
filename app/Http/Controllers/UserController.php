@@ -67,8 +67,6 @@ class UserController extends Controller
      *          description="אירעה שגיאה",
      *      )
      * )
-     *
-     * @return \Illuminate\Http\JsonResponse
      */
     public function index()
     {
@@ -219,8 +217,6 @@ class UserController extends Controller
      *          description="אירעה שגיאה",
      *      ),
      * )
-     *
-     * @return \Illuminate\Http\JsonResponse
      */
     public function getUserByPersonalNumber($personal_number)
     {
@@ -239,7 +235,6 @@ class UserController extends Controller
 
         ], Response::HTTP_OK);
     }
-    /* ---------- archive viewers ---------- */
 
     public function indexArchiveViewers()
     {
@@ -274,9 +269,7 @@ class UserController extends Controller
         return response()->json(['message' => ResponseMessages::SUCCESS_ACTION], Response::HTTP_OK);
     }
 
-    /* ---------- testing ---------- */
-
-    // imports the tasks JSON from the bucket's import-jsons folder (minio locally, s3 on dev/prod)
+    /** Testing: imports the tasks JSON waiting in the bucket's import-jsons folder. */
     public function testingImportTasks()
     {
         $result = $this->TaskImportService->importFromBucket();

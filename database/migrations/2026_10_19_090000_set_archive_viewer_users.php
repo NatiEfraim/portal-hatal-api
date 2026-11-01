@@ -12,12 +12,12 @@ use Spatie\Permission\PermissionRegistrar;
 
 return new class extends Migration
 {
-    // looked up by personal_number, so existing users are updated, never duplicated
     private const ARCHIVE_VIEWERS = [
         ['personal_number' => '99815386', 'full_name' => 'דניאל יצחק קם'],
         ['personal_number' => '99801758', 'full_name' => 'לירן אסלן'],
     ];
 
+    /** Makes the listed people archive viewers (created when missing); a failure is rethrown so the migration runs again. */
     public function up(): void
     {
         try {
@@ -30,7 +30,6 @@ return new class extends Migration
             });
         } catch (\Throwable $e) {
             Log::error('set archive viewer users migration failed: ' . $e->getMessage());
-            // rethrown so the migration is not marked as done and runs again on the next migrate
             throw $e;
         }
 
@@ -52,7 +51,7 @@ return new class extends Migration
         ]);
     }
 
-    // creates the user when missing, and leaves them with the archive viewer role only
+    /** Creates the user when missing and leaves them with the archive viewer role only. */
     private function makeArchiveViewer(string $personalNumber, string $fullName): void
     {
         $user = User::where('personal_number', $personalNumber)->orderBy('id')->first()

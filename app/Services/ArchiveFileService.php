@@ -10,12 +10,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Ramsey\Uuid\Uuid;
 
-/*
- * Monthly import of the files sent in the tasks' chat (images, documents).
- * Accepts single files and ZIP archives. A file named "<file uuid>.<extension>" goes to the bucket's
- * import-files folder and is linked to its task; any other file is matched to the chat by its name.
- * A file already in the archive is skipped, so importing the same month twice is safe.
- */
+/** Monthly import of the files sent in the tasks' chat (images, documents), as single files or ZIP archives. */
 class ArchiveFileService
 {
     private bool $staged = false;
@@ -65,7 +60,6 @@ class ArchiveFileService
         for ($i = 0; $i < min($zip->numFiles, $max); $i++) {
             $stat = $zip->statIndex($i);
             $entry = $stat['name'] ?? '';
-            // folders, macOS metadata and hidden files are not chat files
             if ($entry === '' || str_ends_with($entry, '/') || str_contains($entry, '__MACOSX') || str_starts_with(basename($entry), '.')) {
                 continue;
             }
@@ -87,9 +81,9 @@ class ArchiveFileService
         $zip->close();
     }
 
+    /** Stores one chat file: staged for its task when named "<file uuid>.<extension>", otherwise kept by its bare file name (never a path). */
     private function storeOne(string $originalName, string $contents, ?string $mime, array &$result): void
     {
-        // only the file name is kept (never a path from the upload or the ZIP)
         $originalName = trim(basename(str_replace('\\', '/', $originalName)));
         $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
         if ($originalName === '' || !in_array($extension, config('archive.allowed_extensions', []), true)) {
@@ -134,7 +128,7 @@ class ArchiveFileService
         $result['imported']++;
     }
 
-    /** name => file, for every attachment mentioned in the given archive items */
+    /** The stored file of every attachment mentioned in the given archive items, by file name. */
     public static function filesFor(iterable $items): array
     {
         $names = [];

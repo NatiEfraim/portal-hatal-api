@@ -30,8 +30,6 @@ class WebsiteController extends Controller
      *          description="אירעה שגיאה",
      *      )
      * )
-     *
-     * @return \Illuminate\Http\JsonResponse
      */
     public function index()
     {
@@ -94,8 +92,6 @@ class WebsiteController extends Controller
      *          description="אירעה שגיאה",
      *      )
      * )
-     *
-     * @return \Illuminate\Http\JsonResponse
      */
     public function store(StoreWebsitesRequest $request)
     {
@@ -110,8 +106,6 @@ class WebsiteController extends Controller
             'message' => ResponseMessages::SUCCESS_ACTION,
         ]);
     }
-
-
 
     /**
      * @OA\Delete(
@@ -164,6 +158,7 @@ class WebsiteController extends Controller
             'message' => ResponseMessages::SUCCESS_ACTION,
         ]);
     }
+
     /**
      * @OA\Post(
      *      path="/api/websites/update",
@@ -227,10 +222,7 @@ class WebsiteController extends Controller
      *          description="אירעה שגיאה",
      *      )
      * )
-     *
-     * @return \Illuminate\Http\JsonResponse
      */
-
     public function update(UpdateWebsitesRequest $request)
     {
         $result = $this->WebsiteService->updateWebsite($request);

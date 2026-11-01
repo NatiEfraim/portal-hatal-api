@@ -6,17 +6,14 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Files sent in the tasks' chat in the app (images, documents), imported manually once a month.
-     * Chat messages in the archive point to them by file name (payload.chat[].attachments[].name).
-     */
+    /** Chat files of the app's tasks (images, documents), imported monthly and referenced from archive items by file name. */
     public function up(): void
     {
         Schema::create('archive_files', function (Blueprint $table) {
             $table->id();
             $table->uuid('uuid')->unique();
-            $table->string('original_name')->unique();   // the name used in the app export
-            $table->string('path');                      // location on the storage disk
+            $table->string('original_name')->unique();
+            $table->string('path');
             $table->string('mime')->nullable();
             $table->unsignedBigInteger('size')->default(0);
             $table->timestamps();

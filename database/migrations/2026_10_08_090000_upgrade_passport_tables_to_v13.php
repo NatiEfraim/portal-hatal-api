@@ -16,14 +16,7 @@ return new class extends Migration
         'oauth_clients',
     ];
 
-    /**
-     * Passport 13 uses UUID client ids and a different oauth_clients layout (redirect_uris, grant_types, owner).
-     * Databases created with Passport 12 (numeric client ids, "redirect" column) are rebuilt with the new layout.
-     *
-     * Existing access tokens are not convertible: everyone who is logged in has to log in once more.
-     * A personal access client that existed before is created again, so login keeps working without
-     * running `php artisan passport:client --personal`.
-     */
+    /** Rebuilds the oauth tables for Passport 13 and recreates the personal access client; existing tokens are lost. */
     public function up(): void
     {
         if (!Schema::hasColumn('oauth_clients', 'redirect')) {

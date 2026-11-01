@@ -24,31 +24,24 @@ use Illuminate\Validation\Rule;
 
 class TaskImportService
 {
-    // the mobile API runs in UTC, so the times in its export are UTC
     private const EXPORT_TIMEZONE = 'UTC';
 
-    // an empty folder in S3 / MinIO disappears, so each import folder keeps this empty file
     private const FOLDER_PLACEHOLDER = '.keep';
 
-    /** @var array<string, User> users resolved in the current task, by personal_id */
+    /** @var array<string, User> by personal_id */
     private array $users = [];
 
-    /** @var array<string, string> attachments uploaded to the import-files folder, by file uuid */
+    /** @var array<string, string> import-files paths, by file uuid */
     private array $stagedFiles = [];
 
     private array $attachments = ['stored' => 0, 'missing' => []];
 
-    /** @var array<int, array> ZIPs unpacked from the import-files folder in this run */
+    /** @var array<int, array> ZIPs unpacked in this run */
     private array $extracted = [];
 
     public function __construct(private StorageService $StorageService, private TaskArchiveService $TaskArchiveService) {}
 
-    /**
-     * Imports what is waiting in the bucket (the web import, the endpoint and the scheduled job all run this):
-     * every tasks JSON in import-jsons, moved to loaded-jsons once all its tasks are loaded, and the attachments
-     * in import-files (ZIPs are unpacked first), moved to loaded-files once linked to their task.
-     * Tasks, notes, files and history are matched by uuid, so importing the same file twice is safe.
-     */
+    /** Imports the tasks JSON and attachments waiting in the bucket, then moves them to the loaded folders. */
     public function importFromBucket()
     {
         try {
@@ -69,7 +62,6 @@ class TaskImportService
             $linked = $this->linkStaged();
 
             return [
-                // the totals the web import dialog shows
                 'imported' => $files->sum('created'),
                 'skipped' => $files->sum('updated'),
                 'errors' => $files->flatMap(fn ($file) => collect($file['errors'])->map(fn ($error) => [
@@ -108,7 +100,7 @@ class TaskImportService
         return (bool) $this->StorageService->disk()->put($this->filesFolder() . '/' . strtolower($name), $contents);
     }
 
-    /** Links the attachments waiting in the import-files folder (see linkStaged). Returns how many were stored. */
+    /** Unpacks any ZIP and links the attachments waiting in import-files; returns how many were stored. */
     public function linkStagedFiles(): int
     {
         $this->extractStagedZips();
@@ -116,10 +108,7 @@ class TaskImportService
         return $this->linkStaged();
     }
 
-    /**
-     * Links the attachments still waiting in the import-files folder to files already imported from an
-     * earlier JSON, and refreshes the archive entries of their tasks. Returns how many were stored.
-     */
+    /** Links the waiting attachments to already imported files and refreshes their archive entries; returns how many were stored. */
     private function linkStaged(): int
     {
         $this->stagedFiles = $this->listStagedFiles();
@@ -177,7 +166,7 @@ class TaskImportService
         return trim(config('filesystems.loaded_files_dir', 'loaded-files'), '/');
     }
 
-    // the four folders of the import always exist in the bucket, even when empty
+    /** Creates the four import folders in the bucket; each keeps a placeholder file because an empty S3 / MinIO folder vanishes. */
     private function ensureFolders(): void
     {
         $disk = $this->StorageService->disk();
@@ -189,7 +178,7 @@ class TaskImportService
         }
     }
 
-    // the files in a folder, without hidden files such as the folder placeholder
+    /** The files in a folder, without hidden files such as the placeholder. */
     private function filesIn(string $folder): array
     {
         return collect($this->StorageService->disk()->files($folder))
@@ -198,8 +187,7 @@ class TaskImportService
             ->all();
     }
 
-    // moves a processed file out of its import folder, keeping it as a backup under a dated name
-    // (never overwriting an earlier backup); a file pulled from FTP already has its dated name
+    /** Moves a processed file to a loaded folder as a dated backup, never overwriting an earlier one. */
     private function backup(string $path, string $folder): string
     {
         $disk = $this->StorageService->disk();
@@ -213,6 +201,7 @@ class TaskImportService
         return $target;
     }
 
+    /** Imports the tasks of one JSON; the file is backed up to loaded-jsons only when all its tasks were loaded. */
     private function importFile(string $path): array
     {
         $result = ['file' => $path, 'created' => 0, 'updated' => 0, 'failed' => 0, 'errors' => [], 'task_uuids' => [], 'backup' => null];
@@ -240,7 +229,6 @@ class TaskImportService
             }
         }
 
-        // a file with failed tasks stays in import-jsons, so it can be fixed and imported again
         if (!$result['failed']) {
             $result['backup'] = $this->backup($path, $this->loadedJsonsFolder());
         }
@@ -248,7 +236,7 @@ class TaskImportService
         return $result + ['attachments' => $this->attachments];
     }
 
-    /** @return 'created'|'updated' */
+    /** Saves one task with its people, requests, notes and history; returns 'created' or 'updated'. */
     private function importTask(array $data): string
     {
         $this->users = [];
@@ -275,7 +263,6 @@ class TaskImportService
                 ],
             ])->all());
 
-            // an export without the "managers" list (an older app version) leaves the managers as they are
             if (isset($data['managers'])) {
                 $task->managers()->sync(collect($data['managers'])->mapWithKeys(fn ($manager) => [
                     $this->user($manager)->id => [],
@@ -334,9 +321,7 @@ class TaskImportService
         });
     }
 
-    // the attachment itself is uploaded to the import-files folder as "<file uuid>.<extension>";
-    // when it is there it is moved to the loaded-files folder, otherwise it is reported as missing and
-    // picked up by a later import
+    /** Links an attachment to its note: moves it from import-files to loaded-files, or reports it missing for a later import. */
     private function importNoteFile(TaskNote $note, array $data): void
     {
         $disk = $this->StorageService->disk();
@@ -349,7 +334,6 @@ class TaskImportService
             : ($file->path ?? $this->storedPath($data['uuid'], $data['name']));
         $stored = $disk->exists($path);
         if ($staged) {
-            // the uploaded copy leaves import-files: moved to loaded-files, or dropped when already there
             $stored ? $disk->delete($staged) : $this->StorageService->moveFile($staged, $path);
             $stored = true;
         }
@@ -372,7 +356,7 @@ class TaskImportService
         }
     }
 
-    // an attachment pulled from FTP keeps its generated name in loaded-files
+    /** An attachment pulled from FTP keeps its generated name in loaded-files; any other is stored as "<uuid>.<extension>". */
     private function stagedTarget(string $uuid, string $staged): string
     {
         return ImportedFilePrefixEnum::uuidIn(basename($staged))
@@ -387,7 +371,7 @@ class TaskImportService
         return $this->loadedFilesFolder() . "/{$uuid}" . ($extension ? ".{$extension}" : '');
     }
 
-    /** @return array<string, string> file uuid => path in the import-files folder */
+    /** The attachments waiting in import-files, as file uuid => path. */
     private function listStagedFiles(): array
     {
         return collect($this->filesIn($this->filesFolder()))
@@ -395,7 +379,7 @@ class TaskImportService
             ->all();
     }
 
-    // a ZIP uploaded to the import-files folder is unpacked next to it, then kept in loaded-files/zips
+    /** Unpacks each ZIP in import-files next to it, then keeps the ZIP in loaded-files/zips. */
     private function extractStagedZips(): void
     {
         $this->extracted = [];
@@ -414,7 +398,7 @@ class TaskImportService
         }
     }
 
-    /** @return int how many files were taken out of the ZIP */
+    /** Copies the supported files of a ZIP into import-files; returns how many were taken out. */
     private function extractZip(string $path): int
     {
         $disk = $this->StorageService->disk();
@@ -443,7 +427,6 @@ class TaskImportService
                 $name = basename($entry);
                 $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
 
-                // folders, macOS metadata, hidden, too large and unsupported files are skipped
                 if ($name === '' || str_ends_with($entry, '/') || str_contains($entry, '__MACOSX') || str_starts_with($name, '.')
                     || ($stat['size'] ?? 0) > $maxBytes || !in_array($extension, $allowed, true)) {
                     continue;
@@ -464,8 +447,7 @@ class TaskImportService
         }
     }
 
-    // app users are matched by personal_id (ID number); missing ones are created without a
-    // personal_number, so they cannot log in to the portal
+    /** Finds the app user by personal_id, creating one without a personal_number (so it cannot log in) when missing. */
     private function user(?array $data): ?User
     {
         $personalId = $data['personal_id'] ?? null;
@@ -488,7 +470,7 @@ class TaskImportService
         return $user;
     }
 
-    // the storage error behind a failure (e.g. S3 "AccessDenied"), so the log says why and not only what
+    /** The message of a failure with the storage error behind it (e.g. S3 "AccessDenied"), so the log says why. */
     private function reason(\Throwable $e): string
     {
         for ($previous = $e->getPrevious(); $previous; $previous = $previous->getPrevious()) {
@@ -505,7 +487,7 @@ class TaskImportService
         return $value ? Carbon::parse($value, self::EXPORT_TIMEZONE)->setTimezone(config('app.timezone')) : null;
     }
 
-    // keeps the timestamps from the export instead of the import time
+    /** Saves a model keeping the timestamps from the export instead of the import time. */
     private function saveAsIs(Model $model, array $attributes): void
     {
         $model->forceFill($attributes);

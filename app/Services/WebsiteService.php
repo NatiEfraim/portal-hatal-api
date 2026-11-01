@@ -72,7 +72,6 @@ class WebsiteService
             DB::beginTransaction();
 
             foreach ($websites as $website) {
-                // keep a copy in the archive before the website (and its image) are deleted
                 $this->ArchiveService->record('website', $website->name, [
                     'name' => $website->name,
                     'description' => $website->description,

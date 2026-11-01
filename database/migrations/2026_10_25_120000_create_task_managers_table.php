@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    // the "managers" of the app's tasks export
+    /** The managers of a task, as in the app's tasks export. */
     public function up(): void
     {
         Schema::create('task_managers', function (Blueprint $table) {

@@ -28,8 +28,6 @@ class GeneralController extends Controller
      *          description="אירעה שגיאה",
      *      )
      * )
-     *
-     * @return \Illuminate\Http\JsonResponse
      */
     public function index()
     {
@@ -82,10 +80,9 @@ class GeneralController extends Controller
      *      )
      * )
      */
-
     public function update(UpdateGeneralSettingsRequest $request)
     {
-        $result = $this->generalService->update($request->content, $request->type);
+        $result = $this->generalService->update($request->input('content'), $request->inp('type'));
         if ($result instanceof HttpStatusEnum) {
             return match ($result) {
                 HttpStatusEnum::ERROR => response()->json(ResponseMessages::ERROR_OCCURRED, Response::HTTP_INTERNAL_SERVER_ERROR),

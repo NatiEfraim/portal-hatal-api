@@ -6,8 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    // the "due_date_requests" of the app's tasks export. Unlike the app, the requester is the user and not the
-    // task_assignees row: an import replaces the assignees of a task, and the request must stay in the archive
+    /** Due date requests of a task; they point to users, not task_assignees rows, because an import replaces the assignees. */
     public function up(): void
     {
         Schema::create('task_due_date_requests', function (Blueprint $table) {

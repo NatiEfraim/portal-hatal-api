@@ -8,10 +8,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
 
-/**
- * Single place that talks to the image storage.
- * The disk is chosen by STORAGE_SERVICE: "minio" on local, "s3" on production.
- */
+/** The single place that talks to the image storage: "minio" locally, "s3" in production (STORAGE_SERVICE). */
 class StorageService
 {
     public function diskName(): string
@@ -24,20 +21,13 @@ class StorageService
         return Storage::disk($this->diskName());
     }
 
-    /**
-     * Object key of an image inside the bucket, e.g. "public/abc.png".
-     */
+    /** Object key of an image inside the bucket, e.g. "public/abc.png". */
     public function path(string $imageName): string
     {
         return trim(config('filesystems.storage_dir', 'public'), '/') . '/' . $imageName;
     }
 
-    /**
-     * Upload a request image under a random name.
-     *
-     * @return array{name: string, path: string, type: string|null}
-     * @throws RuntimeException when the upload fails
-     */
+    /** Uploads a request image under a random name. */
     public function uploadImage(UploadedFile $image): array
     {
         $name = uniqid() . '_' . Str::random(10) . '.' . $image->getClientOriginalExtension();
@@ -49,11 +39,7 @@ class StorageService
         ];
     }
 
-    /**
-     * Upload a local file under the given name. Returns the object key.
-     *
-     * @throws RuntimeException when the upload fails
-     */
+    /** Uploads a local file under the given name and returns its object key. */
     public function putFile(string $localPath, string $imageName): string
     {
         $path = $this->path($imageName);
@@ -72,11 +58,7 @@ class StorageService
         return $path;
     }
 
-    /**
-     * Copies by reading and uploading again: the disk's copy() asks S3 for the ACL first, which DEV S3 refuses.
-     *
-     * @throws RuntimeException when the upload fails
-     */
+    /** Copies a file by reading and uploading it again, because the disk's copy() asks S3 for the ACL, which DEV refuses. */
     public function copyFile(string $from, string $to): void
     {
         $source = $this->disk()->readStream($from);
@@ -111,10 +93,7 @@ class StorageService
         }
     }
 
-    /**
-     * Public URL of a stored image. The local minio bucket is private, so it
-     * gets a signed URL that expires; s3 returns its plain URL.
-     */
+    /** Public URL of a stored image: a signed expiring URL for the private minio bucket, the plain URL for s3. */
     public function url(?string $path): ?string
     {
         if (!$path) {

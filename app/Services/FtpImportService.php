@@ -12,22 +12,14 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
 
-/**
- * Pulls the tasks JSON, images and PDFs from the FTP server into the bucket, then runs the regular import
- * (TaskImportService::importFromBucket). Only the files named like the mobile app names them are read (ImportedFilePrefixEnum):
- * PrtlHatal_<uuid>_<day>_<H>_<M>_<S>.json for the tasks JSON, PrtlHatalFiles_<uuid>_<day>_<H>_<M>_<S>.<extension> for the
- * images and PDFs. Any other file on the server is left alone, never read, recorded or deleted.
- * The names already in digital_hatch_fetched_files are looked up first and skipped; a file is recorded there
- * once its copy is in the bucket, so it is never read again.
- */
+/** Imports the PrtlHatal_ JSON and PrtlHatalFiles_ images / PDFs waiting on the FTP server; other files are ignored. */
 class FtpImportService
 {
-    // how many file names are looked up in digital_hatch_fetched_files per query
     private const LOOKUP_CHUNK = 500;
 
     public function __construct(private StorageService $StorageService, private TaskImportService $TaskImportService) {}
 
-    /** @return array{ftp: array, import: array|null}|HttpStatusEnum */
+    /** Pulls the waiting FTP files and imports them; returns ['ftp' => pull summary, 'import' => result] or a status. */
     public function importFromFtp()
     {
         try {
@@ -78,7 +70,6 @@ class FtpImportService
                 continue;
             }
 
-            // already read in an earlier run
             if (isset($read[$name])) {
                 $summary['skipped'][] = ['file' => $name, 'message' => 'already read'];
                 $this->release($ftp, $path);
@@ -91,7 +82,6 @@ class FtpImportService
                     throw new RuntimeException('the file is too large');
                 }
 
-                // the uuid in the name links an attachment to its task; a name with the prefix but no uuid gets a generated one
                 $fileUuid = ImportedFilePrefixEnum::uuidIn($name);
                 $linkable = !$isJson && $fileUuid !== null;
 
@@ -125,11 +115,7 @@ class FtpImportService
         return $summary;
     }
 
-    /**
-     * The JSON files of HATCH_IMPORT_PATH and the other files of HATCH_IMPORT_FILES_PATH (all of one shared folder),
-     * only those named with the prefix of their kind (PrtlHatal_... for a JSON, PrtlHatalFiles_... for an image or PDF):
-     * every other file on the server is none of our business.
-     */
+    /** The JSON files of the JSON folder and the other files of the files folder, only those named with the prefix of their kind. */
     private function listing(FilesystemAdapter $ftp): array
     {
         $jsonFolder = trim(config('services.digital-hatch.import_path', ''), '/');
@@ -146,7 +132,7 @@ class FtpImportService
         return array_values(array_filter($paths, fn ($path) => ImportedFilePrefixEnum::isPrefixed(basename($path))));
     }
 
-    /** The names (as keys) of the given FTP files that digital_hatch_fetched_files says were read in an earlier run. */
+    /** The names, among the given FTP files, already recorded in digital_hatch_fetched_files (as array keys). */
     private function alreadyRead(array $paths): array
     {
         return collect($paths)
@@ -175,7 +161,7 @@ class FtpImportService
         }
     }
 
-    // an attachment already linked and stored needs no second copy
+    /** Whether the attachment with this file uuid is already linked and stored, so it needs no second copy. */
     private function alreadyStored(FilesystemAdapter $bucket, string $uuid): bool
     {
         $file = File::where('uuid', $uuid)->first();

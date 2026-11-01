@@ -1,19 +1,6 @@
 <?php
 
 return [
-
-    /*
-    |--------------------------------------------------------------------------
-    | Third Party Services
-    |--------------------------------------------------------------------------
-    |
-    | This file is for storing the credentials for third party services such
-    | as Mailgun, Postmark, AWS and more. This file provides the de facto
-    | location for this type of information, allowing packages to have
-    | a conventional file to locate the various service credentials.
-    |
-    */
-
     'postmark' => [
         'token' => env('POSTMARK_TOKEN'),
     ],
@@ -43,16 +30,12 @@ return [
         'url' => env("VATICAN_URL"),
         'token' => env("VATICAN_TOKEN"),
     ],
-    // Import of the mobile app's files (tasks JSON, images, PDFs) from the FTP server
+    // the mobile app's files (tasks JSON, images, PDFs) on the FTP server
     'digital-hatch' => [
-        // filesystems.disks entry to read from: 'digital-hatch' (the FTP server) or 'digital-hatch-local' (testing)
+        // 'digital-hatch' (the FTP server) or 'digital-hatch-local' (testing)
         'disk' => env('HATCH_IMPORT_DISK', 'digital-hatch'),
-        // Folder on the FTP server (inside HATCH_FTP_ROOT) the tasks JSON is taken from
         'import_path' => env('HATCH_IMPORT_PATH', '/'),
-        // Folder the images and PDFs are taken from; the same folder as the JSON when empty
         'import_files_path' => env('HATCH_IMPORT_FILES_PATH') ?: env('HATCH_IMPORT_PATH', '/'),
-        // Also remove a file from the FTP server once it is in the bucket (a file read is never read again anyway)
         'delete_after_import' => filter_var(env('HATCH_DELETE_AFTER_IMPORT', false), FILTER_VALIDATE_BOOL),
     ],
-
 ];

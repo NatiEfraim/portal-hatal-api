@@ -6,9 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
+    /** Names of the FTP files already read, so they are not read again. */
     public function up(): void
     {
         Schema::create('digital_hatch_fetched_files', function (Blueprint $table) {
@@ -19,9 +17,6 @@ return new class extends Migration
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('digital_hatch_fetched_files');

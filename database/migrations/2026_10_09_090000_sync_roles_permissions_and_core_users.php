@@ -11,7 +11,6 @@ use Spatie\Permission\PermissionRegistrar;
 
 return new class extends Migration
 {
-    // looked up by personal_number, so existing users are updated, never duplicated
     private const CORE_USERS = [
         ['personal_number' => '99804761', 'full_name' => 'רועי סחייק', 'role' => EnumsRole::ADMIN],
         ['personal_number' => '9810738', 'full_name' => 'נתנאל אפרים', 'role' => EnumsRole::ADMIN],
@@ -19,7 +18,7 @@ return new class extends Migration
         ['personal_number' => '99815386', 'full_name' => 'דניאל יצחק קם', 'role' => EnumsRole::ADMIN],
     ];
 
-    // only adds or updates, safe to run more than once
+    /** Creates or updates the roles, permissions and core users; safe to run more than once. */
     public function up(): void
     {
         DB::transaction(function () {

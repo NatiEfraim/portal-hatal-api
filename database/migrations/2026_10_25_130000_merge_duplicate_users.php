@@ -11,17 +11,13 @@ use Spatie\Permission\PermissionRegistrar;
 
 return new class extends Migration
 {
-    // A person has more than one row in users when the portal account (personal_number) and the account the
-    // tasks import created from the app (personal_id) were never joined. One entry per such person:
-    // personal_numbers[0] is the number that is kept, the other numbers belong to the same person.
-    // $role is the lowest role the person gets; a higher role they already have in one of the rows is kept.
+    // personal_numbers[0] is the number kept; role is the lowest role the person gets (a higher one they have is kept)
     private const PEOPLE = [
         ['personal_numbers' => ['99810738', '9810738'], 'personal_id' => '315552810', 'full_name' => 'נתנאל רפאל אפרים', 'role' => EnumsRole::ADMIN],
         ['personal_numbers' => ['99804761'], 'personal_id' => '206094468', 'full_name' => 'רועי סחייק', 'role' => null],
         ['personal_numbers' => ['99815080'], 'personal_id' => '325639797', 'full_name' => 'ליאון לב', 'role' => null],
     ];
 
-    // table => columns that hold a users.id; the rows of a removed account move to the kept account
     private const REFERENCES = [
         'tasks' => ['created_by'],
         'task_notes' => ['user_id'],
@@ -33,16 +29,16 @@ return new class extends Migration
         'sessions' => ['user_id'],
     ];
 
-    // table => column that, together with user_id, is unique: when both accounts have the row, the kept account's wins
+    // table => column that is unique together with user_id (when both accounts have the row, the kept account's wins)
     private const UNIQUE_PER_USER = [
         'task_assignees' => 'task_id',
         'task_managers' => 'task_id',
         'task_note_reads' => 'task_note_id',
     ];
 
-    // highest role first, like UserService::findForLogin
     private const ROLE_PRIORITY = ['admin', 'archive_viewer', 'user'];
 
+    /** Joins the duplicate accounts of the same person into one; a failure is rethrown so the migration runs again. */
     public function up(): void
     {
         try {
@@ -54,7 +50,6 @@ return new class extends Migration
             });
         } catch (\Throwable $e) {
             Log::error('merge duplicate users migration failed: ' . $e->getMessage());
-            // rethrown so the migration is not marked as done and runs again on the next migrate
             throw $e;
         }
 
@@ -63,6 +58,7 @@ return new class extends Migration
 
     public function down(): void {}
 
+    /** Merges the accounts of one listed person; a person with a minimum role is created when missing. */
     private function mergePerson(array $person): void
     {
         [$number] = $person['personal_numbers'];
@@ -73,7 +69,6 @@ return new class extends Migration
             ->get();
 
         if ($accounts->isEmpty()) {
-            // a person with a minimum role is created when missing; the others are only tidied up
             if ($person['role']) {
                 $user = User::create(['personal_number' => $number, 'personal_id' => $person['personal_id'], 'full_name' => $person['full_name']]);
                 $user->assignRole($person['role']->value);
@@ -88,7 +83,7 @@ return new class extends Migration
         $this->merge($kept, $accounts, $person['role'], $number, $person['personal_id'], $person['full_name']);
     }
 
-    // rows that share a personal_number are the same person, unless they carry different personal_ids
+    /** Merges the rows that share a personal_number, unless they carry different personal_ids. */
     private function mergeSameNumber(): void
     {
         $numbers = User::whereNotNull('personal_number')
@@ -111,13 +106,12 @@ return new class extends Migration
         }
     }
 
-    // joins the accounts into $kept: everything the removed accounts own moves to it, then they are deleted
+    /** Joins the accounts into $kept: their rows move to it and they are deleted before it takes the unique personal_id. */
     private function merge(User $kept, Collection $accounts, ?EnumsRole $minimumRole, string $number, ?string $personalId, ?string $fullName): void
     {
         $removed = $accounts->reject(fn (User $user) => $user->is($kept));
 
         $role = $this->highestRole($accounts, $minimumRole);
-        // admins added in the app also get manage_users directly, so no account loses a permission it had
         $permissions = $accounts->flatMap(fn (User $user) => $user->getDirectPermissions()->pluck('name'))->unique()->values()->all();
         $name = collect([$kept->full_name, ...$accounts->pluck('full_name')->all(), $fullName])->first(fn ($value) => filled($value));
 
@@ -128,7 +122,6 @@ return new class extends Migration
         $removedIds = $removed->pluck('id')->all();
         DB::table('model_has_roles')->where('model_type', User::class)->whereIn('model_id', $removedIds)->delete();
         DB::table('model_has_permissions')->where('model_type', User::class)->whereIn('model_id', $removedIds)->delete();
-        // before the kept account takes the personal_id, which is unique
         DB::table('users')->whereIn('id', $removedIds)->delete();
 
         $kept->personal_number = $number;
@@ -150,13 +143,13 @@ return new class extends Migration
         return collect(self::ROLE_PRIORITY)->first(fn (string $role) => $roles->contains($role));
     }
 
+    /** Moves a removed account's rows to the kept one; ids are read first since MySQL cannot subquery the table it deletes from. */
     private function moveOwnedRows(int $from, int $to): void
     {
         foreach (self::UNIQUE_PER_USER as $table => $key) {
             if (!Schema::hasTable($table)) {
                 continue;
             }
-            // read first: MySQL does not allow a subquery on the table that is being deleted from
             $alreadyThere = DB::table($table)->where('user_id', $to)->pluck($key)->all();
             DB::table($table)->where('user_id', $from)->whereIn($key, $alreadyThere)->delete();
             DB::table($table)->where('user_id', $from)->update(['user_id' => $to]);

@@ -27,10 +27,7 @@ class ImageService
         }
     }
 
-    /**
-     * Replaces the file behind an existing Image row (the row keeps its id, so everything
-     * that points to it stays valid). Falls back to a plain upload when there is no row yet.
-     */
+    /** Replaces the file behind an existing Image row (the row keeps its id), or uploads a new one when there is none. */
     public function updateImage($associatedImageId, ?UploadedFile $newImage = null)
     {
         try {

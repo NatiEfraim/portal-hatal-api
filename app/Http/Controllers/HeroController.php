@@ -102,8 +102,6 @@ class HeroController extends Controller
      *          description="אירעה שגיאה",
      *      )
      * )
-     *
-     * @return \Illuminate\Http\JsonResponse
      */
     public function update(UpdateHeroRequest $request, $uuid)
     {

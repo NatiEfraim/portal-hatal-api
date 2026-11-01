@@ -29,8 +29,6 @@ class HeaderController extends Controller
      *          description="אירעה שגיאה",
      *      )
      * )
-     *
-     * @return \Illuminate\Http\JsonResponse
      */
     public function index()
     {
@@ -88,10 +86,7 @@ class HeaderController extends Controller
      *          description="An error occurred"
      *      )
      * )
-     *
-     * @return \Illuminate\Http\JsonResponse
      */
-
     public function update(UpdateHeaderRequest $request)
     {
         $isEmptyString = array_key_exists('description', $request->all()) && empty($request->description);
@@ -137,7 +132,6 @@ class HeaderController extends Controller
      *     )
      * )
      */
-
     public function delete(Request $request)
     {
         $result = $this->headerService->deleteIcons($request->all());
@@ -193,8 +187,6 @@ class HeaderController extends Controller
      *          description="An error occurred"
      *      )
      * )
-     *
-     * @return \Illuminate\Http\JsonResponse
      */
     public function post(CreateHeaderRequest $request)
     {

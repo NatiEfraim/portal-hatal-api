@@ -14,10 +14,7 @@ use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
 
-/**
- * Imports the tasks JSON waiting in the bucket (import-jsons) with their attachments (import-files).
- * One import runs at a time, and a failed import is retried.
- */
+/** Imports the tasks JSON and attachments waiting in the bucket; one import runs at a time and a failed one is retried. */
 class ImportTasksFromBucketJob implements ShouldQueue, ShouldBeUnique
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -38,7 +35,6 @@ class ImportTasksFromBucketJob implements ShouldQueue, ShouldBeUnique
             throw new RuntimeException('Importing the tasks from the bucket failed');
         }
 
-        // nothing was waiting in the bucket
         if ($result === HttpStatusEnum::NOT_FOUND) {
             return;
         }

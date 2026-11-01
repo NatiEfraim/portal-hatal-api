@@ -6,11 +6,11 @@ use App\Models\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/** A request to change a task's due date; the status stays a plain string so a status the portal does not know yet is not lost. */
 class TaskDueDateRequest extends Model
 {
     use HasUuid;
 
-    // the status is kept as the app sent it, so a status this portal does not know yet is not lost
     protected $fillable = [
         'uuid',
         'task_id',

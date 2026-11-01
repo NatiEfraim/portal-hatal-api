@@ -9,10 +9,7 @@ use Spatie\Permission\PermissionRegistrar;
 
 return new class extends Migration
 {
-    /**
-     * Third role: a regular user that can also view the tasks archive.
-     * Created here (and not only in the seeder) so existing databases get it with `php artisan migrate`.
-     */
+    /** Adds the archive viewer role (a regular user who can also view the tasks archive) to existing databases. */
     public function up(): void
     {
         $role = Role::firstOrCreate(

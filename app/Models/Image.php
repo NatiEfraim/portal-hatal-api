@@ -22,9 +22,7 @@ class Image extends Model
             app(StorageService::class)->deleteImage($image->image_name);
         });
     }
-    /**
-     * Link of the stored image, built from the saved image_path ($image->url).
-     */
+    /** Link of the stored image, built from its image_path ($image->url). */
     public function getUrlAttribute(): ?string
     {
         return app(StorageService::class)->url($this->image_path);

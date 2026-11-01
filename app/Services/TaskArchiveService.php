@@ -16,15 +16,13 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Storage;
 
-/**
- * Keeps the archive entry of a closed task, in the payload format the web archive page shows
- * (status, creator, assignees, managers, due date requests, chat, history).
- */
+/** Keeps the archive entry of a closed task, in the payload format the web archive page shows. */
 class TaskArchiveService
 {
     private const SYSTEM = 'המערכת';
     private const UNKNOWN_USER = 'משתמש לא מוכר';
 
+    /** Creates or refreshes the archive entry of a task; an entry that did not change keeps its import date. */
     public function sync(Task $task): ArchiveItem
     {
         $task->load([
@@ -77,7 +75,6 @@ class TaskArchiveService
             'archived_at' => $task->closed_at ?? $task->updated_at,
         ]);
 
-        // an import that changes nothing leaves the entry (and its import date) as it is
         if (!$item->exists || $item->isDirty()) {
             $item->imported_at = now();
             $item->save();
@@ -148,7 +145,7 @@ class TaskArchiveService
         };
     }
 
-    // history stores assignees as user uuids
+    /** Names by uuid of the assignees mentioned in the history, which stores them as user uuids. */
     private function assigneeNames(Task $task): array
     {
         $uuids = $task->histories
@@ -161,7 +158,7 @@ class TaskArchiveService
         return $uuids->isEmpty() ? [] : User::whereIn('uuid', $uuids)->pluck('full_name', 'uuid')->all();
     }
 
-    // the user who moved the task to its final status
+    /** The name of the user who moved the task to its final status. */
     private function closedBy(Task $task): ?string
     {
         $closing = $task->histories->reverse()->first(fn (TaskHistory $history) => collect($history->changes)->contains(

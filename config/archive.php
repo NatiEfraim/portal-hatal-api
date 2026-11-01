@@ -1,15 +1,13 @@
 <?php
 
 return [
-    /* Folder (on the regular storage disk) that keeps copies of images of archived web items. */
+    // folder keeping copies of the images of archived web items
     'images_dir' => 'archive',
 
-    /* Largest monthly import file accepted, in kilobytes. */
     'import_max_kb' => env('ARCHIVE_IMPORT_MAX_KB', 20480),
 
-    /* Chat files import (images and documents sent in the tasks' chat) */
     'files_dir' => 'archive/files',
-    'file_max_kb' => env('ARCHIVE_FILE_MAX_KB', 102400),       // per uploaded file (a ZIP counts as one file)
+    'file_max_kb' => env('ARCHIVE_FILE_MAX_KB', 102400),
     'zip_max_entries' => env('ARCHIVE_ZIP_MAX_ENTRIES', 5000),
     'allowed_extensions' => [
         'jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'bmp',

@@ -26,16 +26,11 @@ class ArchiveService
         return (bool) $user?->hasRole(\App\Enums\Role::ADMIN->value);
     }
 
-    /* ------------------------------------------------------------------ */
-    /* Reading                                                             */
-    /* ------------------------------------------------------------------ */
-
     public function getItems(array $filters)
     {
         try {
             $query = ArchiveItem::query();
 
-            // archive viewers (not admins) see the tasks archive only
             $tasksOnly = !$this->isAdmin();
             if ($tasksOnly) {
                 $query->where('type', 'task');
@@ -109,14 +104,7 @@ class ArchiveService
         }
     }
 
-    /* ------------------------------------------------------------------ */
-    /* Writing                                                             */
-    /* ------------------------------------------------------------------ */
-
-    /**
-     * Called by the portal's own services right before they delete something.
-     * Never throws: a failure to archive must not block the original action.
-     */
+    /** Records an item the portal is about to delete; never throws, so a failed archive does not block the original action. */
     public function record(string $type, string $title, array $payload = [], ?string $originalUuid = null, ?string $description = null, string $reason = ArchiveItem::REASON_DELETED): void
     {
         try {
@@ -137,14 +125,7 @@ class ArchiveService
         }
     }
 
-    /**
-     * Monthly import of what was closed or deleted in the mobile app:
-     * - no file: imports the tasks JSON waiting in the bucket (import-jsons) and their attachments (import-files);
-     *   once loaded they are kept in loaded-jsons and loaded-files
-     * - the app's tasks export ({"tasks": [...]}): put in the bucket's import-jsons folder, then imported the same way
-     * - a JSON list of archive items (or {"items": [...]}): items already in the archive
-     *   (same type + original_uuid + reason) are skipped, so importing the same file twice is safe
-     */
+    /** Monthly import from the mobile app: the tasks waiting in the bucket, an uploaded tasks export, or a JSON list of archive items. */
     public function import($file = null)
     {
         if (!$file) {
@@ -222,7 +203,7 @@ class ArchiveService
         }
     }
 
-    /** Queues the import of the tasks waiting in the bucket; skipped while an import is already queued or running. */
+    /** Queues the import of the tasks waiting in the bucket. */
     public function queueTasksImport(): bool
     {
         try {
@@ -252,7 +233,7 @@ class ArchiveService
         return $this->FtpImportService->importFromFtp();
     }
 
-    /** Keeps a copy of an image that is about to be deleted (shown in the archive). Returns the copy's path, or null. */
+    /** Keeps a copy of an image about to be deleted and returns the copy's path, or null. */
     public function keepImageCopy(?Image $image): ?string
     {
         try {

@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    // the mobile app identifies users by personal_id (ID number), not personal_number
+    /** Adds personal_id (ID number), the identifier the mobile app uses for users. */
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {
