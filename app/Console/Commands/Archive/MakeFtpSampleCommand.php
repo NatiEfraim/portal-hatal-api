@@ -8,8 +8,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
- * Testing only: leaves a random tasks JSON and the image its chat refers to in the FTP folder,
- * named like the mobile app names them (PrtlHatal_<uuid>_<day>_<H>_<M>_<S>.<extension>).
+ * Testing only: leaves a random tasks JSON and the image its chat refers to in the FTP folder, named like the mobile
+ * app names them (PrtlHatal_<uuid>_<day>_<H>_<M>_<S>.json and PrtlHatalFiles_<uuid>_<day>_<H>_<M>_<S>.png).
  */
 class MakeFtpSampleCommand extends Command
 {
@@ -22,12 +22,11 @@ class MakeFtpSampleCommand extends Command
         $disk = Storage::disk(config('services.digital-hatch.disk', 'digital-hatch'));
         $jsonFolder = trim(config('services.digital-hatch.import_path', ''), '/');
         $filesFolder = trim(config('services.digital-hatch.import_files_path', ''), '/');
-        $prefix = ImportedFilePrefixEnum::PRTL_HATAL;
         $at = now();
 
         $imageUuid = (string) Str::uuid();
-        $image = $prefix->fileName($imageUuid, 'png', $at);
-        $json = $prefix->fileName((string) Str::uuid(), 'json', $at);
+        $image = ImportedFilePrefixEnum::PRTL_HATAL_FILES->fileName($imageUuid, 'png', $at);
+        $json = ImportedFilePrefixEnum::PRTL_HATAL->fileName((string) Str::uuid(), 'json', $at);
 
         $disk->put(ltrim("{$filesFolder}/{$image}", '/'), $this->image($imageUuid));
         $disk->put(ltrim("{$jsonFolder}/{$json}", '/'), json_encode(['tasks' => [$this->task($imageUuid)]], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));

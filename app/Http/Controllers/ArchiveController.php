@@ -74,7 +74,7 @@ class ArchiveController extends Controller
 
     /**
      * @OA\Post(path="/api/archive/ftp", operationId="import archive from ftp", tags={"Archive"},
-     *      summary="Pulls the tasks JSON, images and PDFs waiting on the FTP server into the bucket and imports them; a backup is kept in loaded-jsons / loaded-files as PrtlHatal_<uuid>_<day>_<H>_<M>_<S>.<extension>",
+     *      summary="Pulls the tasks JSON, images and PDFs waiting on the FTP server into the bucket and imports them; only files named PrtlHatal_<uuid>_<day>_<H>_<M>_<S>.json (the tasks JSON) or PrtlHatalFiles_<uuid>_<day>_<H>_<M>_<S>.<extension> (images and PDFs) are read (any other file on the server is left alone), each one once; a backup is kept in loaded-jsons / loaded-files",
      *      @OA\Response(response=200, description="הפעולה התבצעה בהצלחה"),
      *      @OA\Response(response=404, description="לא נמצאו קבצים לייבוא בשרת ה-FTP"),
      *      @OA\Response(response=503, description="החיבור לשרת ה-FTP לא הוגדר"))

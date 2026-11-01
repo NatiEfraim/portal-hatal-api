@@ -14,11 +14,17 @@ use RuntimeException;
 
 /**
  * Pulls the tasks JSON, images and PDFs from the FTP server into the bucket, then runs the regular import
- * (TaskImportService::importFromBucket). Files are stored as PrtlHatal_<uuid>_<day>_<H>_<M>_<S>.<extension>.
- * Each file read is recorded in digital_hatch_fetched_files and never read again.
+ * (TaskImportService::importFromBucket). Only the files named like the mobile app names them are read (ImportedFilePrefixEnum):
+ * PrtlHatal_<uuid>_<day>_<H>_<M>_<S>.json for the tasks JSON, PrtlHatalFiles_<uuid>_<day>_<H>_<M>_<S>.<extension> for the
+ * images and PDFs. Any other file on the server is left alone, never read, recorded or deleted.
+ * The names already in digital_hatch_fetched_files are looked up first and skipped; a file is recorded there
+ * once its copy is in the bucket, so it is never read again.
  */
 class FtpImportService
 {
+    // how many file names are looked up in digital_hatch_fetched_files per query
+    private const LOOKUP_CHUNK = 500;
+
     public function __construct(private StorageService $StorageService, private TaskImportService $TaskImportService) {}
 
     /** @return array{ftp: array, import: array|null}|HttpStatusEnum */
@@ -59,21 +65,21 @@ class FtpImportService
         $summary = ['found' => 0, 'staged' => 0, 'stored' => 0, 'skipped' => [], 'errors' => [], 'files' => []];
         $seen = [];
 
-        foreach ($this->listing($ftp) as $path) {
+        $paths = $this->listing($ftp);
+        $read = $this->alreadyRead($paths);
+
+        foreach ($paths as $path) {
             $name = basename($path);
             $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
             $isJson = $extension === 'json';
 
-            if (str_starts_with($name, '.')) {
-                continue;
-            }
             if (!$isJson && !in_array($extension, $attachments, true)) {
                 $summary['skipped'][] = ['file' => $name, 'message' => 'unsupported file type'];
                 continue;
             }
 
             // already read in an earlier run
-            if (DigitalHatchFetchedFile::where('file_name', $name)->exists()) {
+            if (isset($read[$name])) {
                 $summary['skipped'][] = ['file' => $name, 'message' => 'already read'];
                 $this->release($ftp, $path);
                 continue;
@@ -85,10 +91,9 @@ class FtpImportService
                     throw new RuntimeException('the file is too large');
                 }
 
-                // the uuid in the name links an attachment to its task; other names get a generated one
-                $generated = ImportedFilePrefixEnum::uuidIn($name);
-                $fileUuid = $generated ?? strtolower(pathinfo($name, PATHINFO_FILENAME));
-                $linkable = !$isJson && ($generated || Str::isUuid($fileUuid));
+                // the uuid in the name links an attachment to its task; a name with the prefix but no uuid gets a generated one
+                $fileUuid = ImportedFilePrefixEnum::uuidIn($name);
+                $linkable = !$isJson && $fileUuid !== null;
 
                 if ($linkable) {
                     if (isset($seen[$fileUuid]) || $this->alreadyStored($bucket, $fileUuid)) {
@@ -101,9 +106,9 @@ class FtpImportService
 
                 $folder = $isJson ? $this->TaskImportService->jsonsFolder()
                     : ($linkable ? $this->TaskImportService->filesFolder() : $this->TaskImportService->loadedFilesFolder());
-                $target = $folder . '/' . ($generated
+                $target = $folder . '/' . ($fileUuid
                     ? $name
-                    : ImportedFilePrefixEnum::PRTL_HATAL->fileName($linkable ? $fileUuid : Str::uuid()->toString(), $extension));
+                    : ImportedFilePrefixEnum::forExtension($extension)->fileName(Str::uuid()->toString(), $extension));
 
                 $this->upload($ftp, $bucket, $path, $target);
                 DigitalHatchFetchedFile::firstOrCreate(['file_name' => $name]);
@@ -120,21 +125,36 @@ class FtpImportService
         return $summary;
     }
 
-    /** The JSON files of HATCH_IMPORT_PATH and the other files of HATCH_IMPORT_FILES_PATH (all of one shared folder). */
+    /**
+     * The JSON files of HATCH_IMPORT_PATH and the other files of HATCH_IMPORT_FILES_PATH (all of one shared folder),
+     * only those named with the prefix of their kind (PrtlHatal_... for a JSON, PrtlHatalFiles_... for an image or PDF):
+     * every other file on the server is none of our business.
+     */
     private function listing(FilesystemAdapter $ftp): array
     {
         $jsonFolder = trim(config('services.digital-hatch.import_path', ''), '/');
         $filesFolder = trim(config('services.digital-hatch.import_files_path', ''), '/');
         $isJson = fn ($path) => strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'json';
 
-        if ($jsonFolder === $filesFolder) {
-            return $ftp->files($jsonFolder);
-        }
+        $paths = $jsonFolder === $filesFolder
+            ? $ftp->files($jsonFolder)
+            : [
+                ...array_filter($ftp->files($jsonFolder), $isJson),
+                ...array_filter($ftp->files($filesFolder), fn ($path) => !$isJson($path)),
+            ];
 
-        return [
-            ...array_filter($ftp->files($jsonFolder), $isJson),
-            ...array_filter($ftp->files($filesFolder), fn ($path) => !$isJson($path)),
-        ];
+        return array_values(array_filter($paths, fn ($path) => ImportedFilePrefixEnum::isPrefixed(basename($path))));
+    }
+
+    /** The names (as keys) of the given FTP files that digital_hatch_fetched_files says were read in an earlier run. */
+    private function alreadyRead(array $paths): array
+    {
+        return collect($paths)
+            ->map(fn ($path) => basename($path))
+            ->chunk(self::LOOKUP_CHUNK)
+            ->flatMap(fn ($names) => DigitalHatchFetchedFile::whereIn('file_name', $names->all())->pluck('file_name'))
+            ->flip()
+            ->all();
     }
 
     private function upload(FilesystemAdapter $ftp, FilesystemAdapter $bucket, string $from, string $to): void
