@@ -15,6 +15,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Spatie\Permission\PermissionRegistrar;
 
 class UserService
 {
@@ -310,6 +311,30 @@ class UserService
         if ($user->roles()->doesntExist()) {
             $user->assignRole(Role::USER->value);
         }
+
+        return $user;
+    }
+
+    /** Creates or restores the user and leaves them with only the given role, whose permissions replace any direct ones. */
+    public function setUserRole(string $personalNumber, string $fullName, Role $role): User
+    {
+        $user = DB::transaction(function () use ($personalNumber, $fullName, $role) {
+            $user = User::where('personal_number', $personalNumber)->orderBy('id')->first()
+                ?? new User(['personal_number' => $personalNumber]);
+
+            if (!$user->exists || blank($user->full_name)) {
+                $user->full_name = $fullName;
+            }
+            $user->is_deleted = false;
+            $user->save();
+
+            $user->syncPermissions([]);
+            $user->syncRoles([$role->value]);
+
+            return $user;
+        });
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         return $user;
     }
