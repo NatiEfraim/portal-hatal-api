@@ -14,23 +14,7 @@ class WebsiteController extends Controller
 {
     public function __construct(private WebsiteService $WebsiteService) {}
 
-    /**
-     * @OA\Get(
-     *      path="/api/websites",
-     *      operationId="index websites",
-     *      tags={"Websites"},
-     *      summary="Retrieve all websites",
-     *      description="Retrieve all websites",
-     *      @OA\Response(
-     *          response=200,
-     *          description="הפעולה התבצעה בהצלחה",
-     *      ),
-     *      @OA\Response(
-     *          response=500,
-     *          description="אירעה שגיאה",
-     *      )
-     * )
-     */
+    /** All websites, ordered by position. */
     public function index()
     {
         $result = $this->WebsiteService->getWebsites();
@@ -47,52 +31,7 @@ class WebsiteController extends Controller
         ], Response::HTTP_OK);
     }
 
-    /**
-     * @OA\Post(
-     *      path="/api/websites",
-     *      operationId="storeWebsite",
-     *      tags={"Websites"},
-     *      summary="Upload websites",
-     *      description="Upload websites",
-     *      @OA\RequestBody(
-     *          required=true,
-     *          @OA\MediaType(
-     *              mediaType="multipart/form-data",
-     *              @OA\Schema(
-     *                  required={"name", "link", "image", "description"},
-     *                  @OA\Property(
-     *                      property="name",
-     *                      type="string",
-     *                      example="אתר 1"
-     *                  ),
-     *                  @OA\Property(
-     *                      property="link",
-     *                      type="string",
-     *                      example="https://www.google.com/"
-     *                  ),
-     *                  @OA\Property(
-     *                      property="image",
-     *                      type="string",
-     *                      format="binary",
-     *                  ),
-     *                  @OA\Property(
-     *                      property="description",
-     *                      type="string",
-     *                      example="אתר טכנולוגיה"
-     *                  )
-     *              )
-     *          )
-     *      ),
-     *      @OA\Response(
-     *          response=201,
-     *          description="הפעולה התבצעה בהצלחה",
-     *      ),
-     *      @OA\Response(
-     *          response=500,
-     *          description="אירעה שגיאה",
-     *      )
-     * )
-     */
+    /** Adds websites, each with its image. */
     public function store(StoreWebsitesRequest $request)
     {
         $result = $this->WebsiteService->createWebsite($request);
@@ -107,42 +46,7 @@ class WebsiteController extends Controller
         ]);
     }
 
-    /**
-     * @OA\Delete(
-     *      path="/api/websites",
-     *      operationId="delete website",
-     *      tags={"Websites"},
-     *      summary="delete website",
-     *      description="delete website",
-     *      @OA\RequestBody(
-     *          required=true,
-     *          @OA\JsonContent(
-     *              type="array",
-     *              @OA\Items(
-     *                  type="string",
-     *                  format="uuid",
-     *                  example="b143c4ab-91a7-481a-ab1a-cf4a00d2fc11" 
-     *              ),
-     *          )
-     *      ),
-     *      @OA\Response(
-     *          response=200,
-     *          description="הפעולה התבצעה בהצלחה",
-     *      ),
-     *      @OA\Response(
-     *          response=204,
-     *          description="לא נדרש לבצע את הפעולה",
-     *      ),
-     *      @OA\Response(
-     *          response=404,
-     *          description="אתרים לא נמצאו",
-     *      ),
-     *      @OA\Response(
-     *          response=500,
-     *          description="אירעה שגיאה",
-     *      )
-     * )
-     */
+    /** Deletes websites by uuid, keeping a copy of each in the archive. */
     public function delete(UuidsArrayRequest $request)
     {
         $result = $this->WebsiteService->deleteWebsite($request->all());
@@ -159,70 +63,7 @@ class WebsiteController extends Controller
         ]);
     }
 
-    /**
-     * @OA\Post(
-     *      path="/api/websites/update",
-     *      operationId="updateWebsite",
-     *      tags={"Websites"},
-     *      summary="Update websites ",
-     *      description="Update websites",
-     *      @OA\Parameter(
-     *         name="uuid",
-     *         in="path",
-     *         description="array of update details",
-     *         required=true,
-     *         @OA\Schema(
-     *             type="string",
-     *             format="uuid"
-     *         )
-     *     ),
-     *      @OA\RequestBody(
-     *          required=true,
-     *          @OA\MediaType(
-     *              mediaType="multipart/form-data",
-     *              @OA\Schema(
-     *                  @OA\Property(
-     *                      property="name",
-     *                      type="string",
-     *                      example="אתר 1"
-     *                  ),
-     *                  @OA\Property(
-     *                      property="link",
-     *                      type="string",
-     *                      example="https://www.google.com/"
-     *                  ),
-     *                  @OA\Property(
-     *                      property="image",
-     *                      type="string",
-     *                      format="binary",
-     *                      description="The image file to upload"
-     *                  ),
-     *                  @OA\Property(
-     *                      property="description",
-     *                      type="string",
-     *                      example="אתר טכנולוגיה"
-     *                  )
-     *              )
-     *          )
-     *      ),
-     *      @OA\Response(
-     *          response=200,
-     *          description="הפעולה התבצעה בהצלחה",
-     *      ),
-     *      @OA\Response(
-     *          response=400,
-     *          description="בקשה לא תקינה",
-     *      ),
-     *      @OA\Response(
-     *          response=404,
-     *          description="האתר לא נמצא",
-     *      ),
-     *      @OA\Response(
-     *          response=500,
-     *          description="אירעה שגיאה",
-     *      )
-     * )
-     */
+    /** Updates websites by uuid: name, description, link, position or image. */
     public function update(UpdateWebsitesRequest $request)
     {
         $result = $this->WebsiteService->updateWebsite($request);

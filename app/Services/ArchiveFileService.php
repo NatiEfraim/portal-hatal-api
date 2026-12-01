@@ -81,7 +81,7 @@ class ArchiveFileService
         $zip->close();
     }
 
-    /** Stores one chat file: staged for its task when named "<file uuid>.<extension>", otherwise kept by its bare file name (never a path). */
+    /** Stores one chat file: staged for its task when named "<file uuid>.<extension>", otherwise kept by its bare file name. */
     private function storeOne(string $originalName, string $contents, ?string $mime, array &$result): void
     {
         $originalName = trim(basename(str_replace('\\', '/', $originalName)));

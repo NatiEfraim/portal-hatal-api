@@ -8,7 +8,7 @@ class ImportArchiveFilesRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true; // the route is limited to admins
+        return true;
     }
 
     public function rules(): array

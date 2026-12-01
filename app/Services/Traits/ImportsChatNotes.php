@@ -5,16 +5,10 @@ namespace App\Services\Traits;
 use App\Enums\FileTypeEnum;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Saves the chat messages of an imported task or ticket; both arrive in the same format.
- * The service using it supplies user(), time(), saveAsIs() and importNoteFile().
- */
+/** Saves the chat messages of an imported task or ticket; needs user(), time(), saveAsIs(), importNoteFile(). */
 trait ImportsChatNotes
 {
-    /**
-     * @param  class-string<Model>  $noteClass  TaskNote or TicketNote
-     * @param  string  $parentKey  the note's column pointing to its task or ticket
-     */
+    /** Saves the messages first, then replies, reactions, mentions and files, so a reply can point to any saved message. */
     private function importNotes(Model $parent, array $notes, string $noteClass, string $parentKey, FileTypeEnum $fileType): void
     {
         $saved = [];
@@ -39,7 +33,6 @@ trait ImportsChatNotes
             $saved[$noteData['uuid']] = $note;
         }
 
-        // second pass, once every message has an id: a reply can only point to a saved message
         foreach ($notes as $noteData) {
             $note = $saved[$noteData['uuid']];
             $replyToId = ($saved[$noteData['reply_to'] ?? ''] ?? null)?->id;

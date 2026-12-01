@@ -14,38 +14,7 @@ class AuthController extends Controller
 {
 
     public function __construct(private AuthService $AuthService) {}
-    /**
-     * @OA\Post(
-     *      path="/api/login",
-     *      operationId="login",
-     *      tags={"Authentication"},
-     *      summary="Login user",
-     *      description="Authenticate and login user based on personal number",
-     *      @OA\RequestBody(
-     *          required=true,
-     *          @OA\JsonContent(
-     *              required={"personal_number"},
-     *              @OA\Property(property="personal_number", type="string", example="1234567")
-     *          )
-     *      ),
-     *      @OA\Response(
-     *          response=200,
-     *          description="הפעולה התבצעה בהצלחה",
-     *      ),
-     *      @OA\Response(
-     *          response=400,
-     *          description="בקשה לא תקינה",
-     *      ),
-     *      @OA\Response(
-     *          response=404,
-     *          description="משתמש אינו נמצא",
-     *      ),
-     *      @OA\Response(
-     *          response=500,
-     *          description="אירעה שגיאה",
-     *      ),
-     * )
-     */
+    /** Logs in by personal number: admins and archive viewers get a token cookie. */
     public function login(Request $request)
     {
 

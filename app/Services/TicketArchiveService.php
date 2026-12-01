@@ -38,7 +38,6 @@ class TicketArchiveService
                 'closed_at' => $ticket->closed_at?->toIso8601String(),
                 'chat' => $this->chatEntries($ticket->notes),
             ],
-            // the export does not say who closed the ticket
             'performed_by_name' => null,
             'performed_by_personal_number' => null,
             'archived_at' => $ticket->closed_at ?? $ticket->updated_at,

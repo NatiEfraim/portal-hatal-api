@@ -4,10 +4,7 @@ namespace App\Enums;
 
 use Carbon\CarbonInterface;
 
-/**
- * Name of a file pulled from FTP: "<prefix>_<uuid>_<day>_<H>_<M>_<S>.<extension>"
- * The tasks JSON is named with PrtlHatal, the images, PDFs and other chat files with PrtlHatalFiles.
- */
+/** FTP file names: "<prefix>_<uuid>_<day>_<H>_<M>_<S>.<ext>", PrtlHatal for the JSON, PrtlHatalFiles for chat files. */
 enum ImportedFilePrefixEnum: string
 {
     case PRTL_HATAL = 'PrtlHatal';
@@ -30,10 +27,7 @@ enum ImportedFilePrefixEnum: string
         return "{$this->value}_{$uuid}_" . ($at ?? now())->format(self::STAMP_FORMAT) . ($extension ? ".{$extension}" : '');
     }
 
-    /**
-     * Whether a file name starts with the prefix that belongs to its extension, "PrtlHatal_..." for a JSON and
-     * "PrtlHatalFiles_..." for any other file: the only files read from the FTP server.
-     */
+    /** Whether a file name starts with the prefix that belongs to its extension: the only files read from the FTP server. */
     public static function isPrefixed(string $fileName): bool
     {
         return str_starts_with($fileName, self::forExtension(pathinfo($fileName, PATHINFO_EXTENSION))->value . '_');

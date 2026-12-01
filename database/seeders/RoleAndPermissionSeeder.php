@@ -11,10 +11,9 @@ use Spatie\Permission\PermissionRegistrar;
 
 class RoleAndPermissionSeeder extends Seeder
 {
+    /** Safe to run after the migrations (which already create "view_website") and more than once. */
     public function run()
     {
-        // firstOrCreate: safe to run after the migrations (the archive-viewer migration already
-        // creates "view_website") and safe to run more than once
         $adminRoleApi = Role::firstOrCreate(['name' => EnumsRole::ADMIN->value], ["display_name" => "מנהל מערכת"]);
         $userRoleApi = Role::firstOrCreate(['name' => EnumsRole::USER->value], ["display_name" => "משתמש רגיל"]);
         $archiveViewerRoleApi = Role::firstOrCreate(['name' => EnumsRole::ARCHIVE_VIEWER->value], ["display_name" => "משתמש + ארכיון משימות"]);

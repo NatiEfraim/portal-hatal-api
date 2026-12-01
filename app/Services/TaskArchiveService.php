@@ -132,10 +132,7 @@ class TaskArchiveService
         };
     }
 
-    /**
-     * A user of a history list: the export sends {uuid, personal_id, full_name}, an older export sent the uuid only.
-     * The name saved here wins, then the exported one.
-     */
+    /** A user of a history list (a user object, or a bare uuid in older exports): the saved name wins over the exported one. */
     private function historyUserName(mixed $user, array $names): string
     {
         $uuid = is_array($user) ? ($user['uuid'] ?? null) : $user;

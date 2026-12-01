@@ -6,7 +6,7 @@ use App\Models\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** A request to change a task's due date; the status stays a plain string so a status the portal does not know yet is not lost. */
+/** A request to change a task's due date; the status stays a plain string so an unknown status is not lost. */
 class TaskDueDateRequest extends Model
 {
     use HasUuid;

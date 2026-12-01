@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
 use Tests\TestCase;
 
-/** The chat format of the app's exports (tasks.example.json, tickets.example.json): tickets, reactions, mentions, replies, deleted messages, voice. */
+/** The chat format of the app's exports: tickets, reactions, mentions, replies, deleted messages, voice recordings. */
 class ChatImportTest extends TestCase
 {
     use RefreshDatabase;

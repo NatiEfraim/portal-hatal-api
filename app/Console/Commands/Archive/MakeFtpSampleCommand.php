@@ -7,7 +7,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
-/** Testing only: leaves a random tasks JSON and the image its chat refers to in the FTP folder, named like the mobile app names them. */
+/** Testing only: leaves a random tasks JSON and its chat image in the FTP folder, named like the mobile app's files. */
 class MakeFtpSampleCommand extends Command
 {
     protected $signature = 'archive:make-ftp-sample';

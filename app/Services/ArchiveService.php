@@ -125,7 +125,7 @@ class ArchiveService
         }
     }
 
-    /** Monthly import from the mobile app: the tasks waiting in the bucket, an uploaded tasks export, or a JSON list of archive items. */
+    /** Imports the exports waiting in the bucket, an uploaded tasks / tickets export, or a JSON list of archive items. */
     public function import($file = null)
     {
         if (!$file) {

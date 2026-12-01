@@ -17,27 +17,7 @@ class UserController extends Controller
     public function __construct(private UserService $UserService, private TaskImportService $TaskImportService)
     {
     }
-    /**
-     * @OA\Get(
-     *      path="/api/user",
-     *      operationId="user",
-     *      tags={"Users"},
-     *      summary="Get authenticated user",
-     *      description="Returns the authenticated user's details",
-     *      @OA\Response(
-     *          response=200,
-     *          description="הפעולה התבצעה בהצלחה",
-     *      ),
-     *      @OA\Response(
-     *          response=401,
-     *          description="המשתמש לא מחובר",
-     *      ),
-     *      @OA\Response(
-     *          response=500,
-     *          description="אירעה שגיאה",
-     *      )
-     * )
-     */
+    /** The logged in user. */
     public function user()
     {
         $result = $this->UserService->getLoggedUser();
@@ -51,23 +31,7 @@ class UserController extends Controller
             'data' => $result,
         ], Response::HTTP_OK);
     }
-    /**
-     * @OA\Get(
-     *      path="/api/users/admins",
-     *      operationId="index user",
-     *      tags={"Users"},
-     *      summary="Retrieve all admins",
-     *      description="Retrieve all admins",
-     *      @OA\Response(
-     *          response=200,
-     *          description="הפעולה התבצעה בהצלחה",
-     *      ),
-     *      @OA\Response(
-     *          response=500,
-     *          description="אירעה שגיאה",
-     *      )
-     * )
-     */
+    /** All admins. */
     public function index()
     {
         $result = $this->UserService->getAdmins();
@@ -82,42 +46,7 @@ class UserController extends Controller
         ], Response::HTTP_OK);
     }
 
-    /**
-     * @OA\Post(
-     *      path="/api/users/admins",
-     *      operationId="store",
-     *      tags={"Users"},
-     *      summary="add admins",
-     *      description="add admins",
-     *      @OA\RequestBody(
-     *          required=true,
-     *          @OA\JsonContent(
-     *              type="array",
-     *              @OA\Items(
-     *                  type="string",
-     *                  format="uuid",
-     *                  example="b143c4ab-91a7-481a-ab1a-cf4a00d2fc11"
-     *              ),
-     *          )
-     *      ),
-     *      @OA\Response(
-     *          response=200,
-     *          description="הפעולה התבצעה בהצלחה",
-     *      ),
-     *      @OA\Response(
-     *          response=404,
-     *          description="משתמש אינו נמצא",
-     *      ),
-     *      @OA\Response(
-     *          response=409,
-     *          description="משתמש זה הינו מנהל מערכת",
-     *      ),
-     *      @OA\Response(
-     *          response=500,
-     *          description="אירעה שגיאה",
-     *      )
-     * )
-     */
+    /** Makes the given people admins, creating the ones the portal does not know yet. */
     public function store(StoreAdminRequest $request)
     {
 
@@ -134,42 +63,7 @@ class UserController extends Controller
             'message' => ResponseMessages::SUCCESS_ACTION
         ], Response::HTTP_CREATED);
     }
-    /**
-     * @OA\Delete(
-     *      path="/api/users/admins",
-     *      operationId="delete",
-     *      tags={"Users"},
-     *      summary="delete admins",
-     *      description="delete admin role",
-     *      @OA\RequestBody(
-     *          required=true,
-     *          @OA\JsonContent(
-     *              type="array",
-     *              @OA\Items(
-     *                  type="string",
-     *                  format="uuid",
-     *                  example="b143c4ab-91a7-481a-ab1a-cf4a00d2fc11"
-     *              ),
-     *          )
-     *      ),
-     *      @OA\Response(
-     *          response=200,
-     *          description="הפעולה התבצעה בהצלחה",
-     *      ),
-     *      @OA\Response(
-     *          response=404,
-     *          description="משתמש אינו נמצא",
-     *      ),
-     *      @OA\Response(
-     *          response=409,
-     *          description="המשתמש אינו מנהל מערכת",
-     *      ),
-     *      @OA\Response(
-     *          response=500,
-     *          description="אירעה שגיאה",
-     *      )
-     * )
-     */
+    /** Takes the admin role away from the given users, who keep a regular user role. */
     public function delete(UuidsArrayRequest $request)
     {
         $result = $this->UserService->deleteAdmin($request->all());
@@ -183,41 +77,7 @@ class UserController extends Controller
         }
         return response()->json(['message' => ResponseMessages::SUCCESS_ACTION]);
     }
-    /**
-     * @OA\Get(
-     *      path="/api/users/{personal_number}",
-     *      operationId="getUserByPersonalNumber",
-     *      tags={"Users"},
-     *      summary="Retrieve user by personal number excluding admins",
-     *      description="מחזיר משתמש על ידי מספר אישי",
-     *      @OA\Parameter(
-     *          name="personal_number",
-     *          in="path",
-     *          required=true,
-     *          description="User personal number",
-     *          @OA\Schema(
-     *              type="integer",
-     *              example=1111111
-     *          )
-     *      ),
-     *      @OA\Response(
-     *          response=200,
-     *          description="הפעולה התבצעה בהצלחה",
-     *      ),
-     *      @OA\Response(
-     *          response=400,
-     *          description="בקשה לא תקינה",
-     *      ),
-     *      @OA\Response(
-     *          response=404,
-     *          description="משתמש לא נמצא",
-     *      ),
-     *      @OA\Response(
-     *          response=500,
-     *          description="אירעה שגיאה",
-     *      ),
-     * )
-     */
+    /** A person by personal number, from the portal or from Vatican; an admin is refused. */
     public function getUserByPersonalNumber($personal_number)
     {
         $result = $this->UserService->getUserByPersonalNumber($personal_number);

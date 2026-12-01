@@ -115,7 +115,7 @@ class FtpImportService
         return $summary;
     }
 
-    /** The JSON files of the JSON folder and the other files of the files folder, only those named with the prefix of their kind. */
+    /** The JSONs of the JSON folder and the other files of the files folder, only those with the prefix of their kind. */
     private function listing(FilesystemAdapter $ftp): array
     {
         $jsonFolder = trim(config('services.digital-hatch.import_path', ''), '/');

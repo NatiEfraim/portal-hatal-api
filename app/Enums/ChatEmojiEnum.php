@@ -2,11 +2,7 @@
 
 namespace App\Enums;
 
-/**
- * The emojis of the app's chat. The Digital Hatch does not accept emojis, so the app exports each one as a
- * text token ("[לייק]"); here the token is turned back into its emoji for display.
- * Keep this list identical to ChatEmojiEnum in the mobile api.
- */
+/** The chat emojis; the app exports each as a text token ("[לייק]"). Keep identical to the mobile api's enum. */
 enum ChatEmojiEnum: string
 {
     case THUMBS_UP = '👍';

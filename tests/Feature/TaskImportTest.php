@@ -688,8 +688,7 @@ class TaskImportTest extends TestCase
 
     public function test_the_import_works_on_an_s3_that_refuses_server_side_copies(): void
     {
-        // like the DEV S3: copy and move are refused (they ask S3 for the file's ACL first),
-        // while reads, uploads and deletes work
+        // like the DEV S3: copy and move are refused (they ask S3 for the file's ACL first), reads, uploads and deletes work
         $root = storage_path('framework/testing/disks/minio-no-copy');
         $this->useDiskAdapter(new class($root) extends LocalFilesystemAdapter {
             public function copy(string $source, string $destination, Config $config): void

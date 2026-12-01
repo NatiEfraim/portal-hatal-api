@@ -7,15 +7,7 @@ use App\Services\StorageService;
 
 trait SeedsImages
 {
-    /**
-     * Upload one of the sample images in storage/app/public/images to the
-     * configured storage (minio / s3) and create its Image row with the saved path.
-     * An upload failure stops the seeding, so a row never points to a missing file.
-     *
-     * Every row gets its own object ("seed_<key>_<file>") so deleting one image
-     * never removes a file another row uses, and re-seeding overwrites instead
-     * of leaving orphans in the bucket.
-     */
+    /** Uploads a sample image from storage/app/public/images as "seed_<key>_<file>" and creates its Image row. */
     protected function seedImage(string $fileName, string $key): Image
     {
         $localPath = storage_path('app/public/images/' . $fileName);

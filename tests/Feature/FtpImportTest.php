@@ -32,7 +32,7 @@ class FtpImportTest extends TestCase
     private const FILE = 'ffffffff-0000-4000-8000-000000000001';
     private const CREATOR = ['uuid' => '11111111-1111-4111-8111-111111111111', 'full_name' => 'יוצר בדיקה', 'personal_id' => '000000018'];
 
-    // the names the mobile app gives the files it leaves on the FTP server: PrtlHatal for the tasks JSON, PrtlHatalFiles for the images and PDFs
+    // the names the mobile app gives the files on the FTP server: PrtlHatal for the tasks JSON, PrtlHatalFiles for the rest
     private const EXPORT_NAME = 'PrtlHatal_dddddddd-0000-4000-8000-000000000001_2026-10-29_14_05_03.json';
     private const ATTACHMENT_NAME = 'PrtlHatalFiles_' . self::FILE . '_2026-10-29_14_05_04.jpg';
 

@@ -122,7 +122,7 @@ class TaskImportService
         return $this->linkStaged();
     }
 
-    /** Links the waiting attachments to already imported files and refreshes their archive entries; returns how many were stored. */
+    /** Links the waiting attachments to their messages and refreshes the archive entries; returns how many were stored. */
     private function linkStaged(): int
     {
         $this->stagedFiles = $this->listStagedFiles();
@@ -191,7 +191,7 @@ class TaskImportService
         return trim(config('filesystems.loaded_files_dir', 'loaded-files'), '/');
     }
 
-    /** Creates the four import folders in the bucket; each keeps a placeholder file because an empty S3 / MinIO folder vanishes. */
+    /** Creates the four import folders; each keeps a placeholder file because an empty S3 / MinIO folder vanishes. */
     private function ensureFolders(): void
     {
         $disk = $this->StorageService->disk();
@@ -336,7 +336,7 @@ class TaskImportService
         });
     }
 
-    /** Saves one ticket with its chat; returns 'created' or 'updated'. Every export is the full ticket, so it replaces the one saved before. */
+    /** Saves a ticket with its chat, returns 'created' or 'updated'; the export replaces the saved ticket. */
     private function importTicket(array $data): string
     {
         $this->users = [];
@@ -362,10 +362,7 @@ class TaskImportService
         });
     }
 
-    /**
-     * Links an attachment (image, PDF, voice recording...) to its message: moves it from import-files to loaded-files,
-     * or reports it missing for a later import.
-     */
+    /** Links an attachment to its message: moves it to loaded-files, or reports it missing for a later import. */
     private function importNoteFile(TaskNote|TicketNote $note, array $data, FileTypeEnum $type): void
     {
         $disk = $this->StorageService->disk();

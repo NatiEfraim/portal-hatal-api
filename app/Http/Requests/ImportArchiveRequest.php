@@ -8,13 +8,12 @@ class ImportArchiveRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true; // the route is limited to admins
+        return true;
     }
 
     public function rules(): array
     {
         return [
-            // without a file, the tasks waiting in the bucket's import folders are imported
             'file' => ['nullable', 'file', 'mimetypes:application/json,text/plain', 'max:' . config('archive.import_max_kb', 20480)],
         ];
     }

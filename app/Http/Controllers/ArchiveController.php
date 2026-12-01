@@ -15,17 +15,7 @@ class ArchiveController extends Controller
 {
     public function __construct(private ArchiveService $ArchiveService) {}
 
-    /**
-     * @OA\Get(
-     *      path="/api/archive",
-     *      operationId="index archive",
-     *      tags={"Archive"},
-     *      summary="Archived (closed / deleted) items",
-     *      description="Filters: type (string or array), reason (deleted|closed), source (web|app), q, from, to, page, per_page",
-     *      @OA\Response(response=200, description="הפעולה התבצעה בהצלחה"),
-     *      @OA\Response(response=500, description="אירעה שגיאה")
-     * )
-     */
+    /** Archived items, filtered by type, reason, source, text, dates and page. */
     public function index(Request $request)
     {
         $result = $this->ArchiveService->getItems($request->only(['type', 'reason', 'source', 'q', 'from', 'to', 'per_page', 'page']));
@@ -35,11 +25,7 @@ class ArchiveController extends Controller
         return response()->json(['message' => ResponseMessages::SUCCESS_ACTION] + $result, Response::HTTP_OK);
     }
 
-    /**
-     * @OA\Get(path="/api/archive/{uuid}", operationId="show archive item", tags={"Archive"}, summary="One archived item",
-     *      @OA\Response(response=200, description="הפעולה התבצעה בהצלחה"),
-     *      @OA\Response(response=404, description="הפריט לא נמצא בארכיון"))
-     */
+    /** One archived item. */
     public function show(string $uuid)
     {
         $result = $this->ArchiveService->getItem($uuid);
@@ -52,13 +38,7 @@ class ArchiveController extends Controller
         return response()->json(['message' => ResponseMessages::SUCCESS_ACTION, 'data' => $result], Response::HTTP_OK);
     }
 
-    /**
-     * @OA\Post(path="/api/archive/import", operationId="import archive", tags={"Archive"},
-     *      summary="Monthly import from the mobile app: the files waiting in the bucket, or an uploaded export",
-     *      @OA\Response(response=200, description="הפעולה התבצעה בהצלחה"),
-     *      @OA\Response(response=404, description="לא נמצא קובץ JSON לייבוא משימות בתיקיית import-jsons"),
-     *      @OA\Response(response=422, description="קובץ הייבוא אינו תקין"))
-     */
+    /** Imports the exports waiting in the bucket, or an uploaded tasks / tickets JSON. */
     public function import(ImportArchiveRequest $request)
     {
         $result = $this->ArchiveService->import($request->file('file'));
@@ -72,13 +52,7 @@ class ArchiveController extends Controller
         return response()->json(['message' => ResponseMessages::SUCCESS_ACTION, 'data' => $result], Response::HTTP_OK);
     }
 
-    /**
-     * @OA\Post(path="/api/archive/ftp", operationId="import archive from ftp", tags={"Archive"},
-     *      summary="Imports the tasks JSON (PrtlHatal_...) and the images / PDFs (PrtlHatalFiles_...) waiting on the FTP server",
-     *      @OA\Response(response=200, description="הפעולה התבצעה בהצלחה"),
-     *      @OA\Response(response=404, description="לא נמצאו קבצים לייבוא בשרת ה-FTP"),
-     *      @OA\Response(response=503, description="החיבור לשרת ה-FTP לא הוגדר"))
-     */
+    /** Pulls the exports and chat files waiting on the FTP server, then imports them. */
     public function importFtp()
     {
         $result = $this->ArchiveService->importFromFtp();
@@ -92,12 +66,7 @@ class ArchiveController extends Controller
         return response()->json(['message' => ResponseMessages::SUCCESS_ACTION, 'data' => $result], Response::HTTP_OK);
     }
 
-    /**
-     * @OA\Post(path="/api/archive/files", operationId="import archive files", tags={"Archive"},
-     *      summary="Monthly import of the tasks' chat files (images, documents or ZIP archives)",
-     *      @OA\Response(response=200, description="הפעולה התבצעה בהצלחה"),
-     *      @OA\Response(response=422, description="סוג הקובץ אינו נתמך"))
-     */
+    /** Imports chat files: images, documents, voice recordings or ZIP archives. */
     public function importFiles(ImportArchiveFilesRequest $request, ArchiveFileService $files)
     {
         $result = $files->import($request->file('files', []));

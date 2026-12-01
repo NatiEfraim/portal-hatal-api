@@ -14,11 +14,9 @@ class ArchiveItemResource extends JsonResource
     {
         $payload = $this->payload ?? [];
 
-        // chat attachments: add the link to the imported file (or mark that it was not imported yet)
         if (!empty($payload['chat']) && is_array($payload['chat'])) {
             foreach ($payload['chat'] as $m => $message) {
                 foreach (($message['attachments'] ?? []) as $a => $attachment) {
-                    // task attachments imported into the tasks folder (see TaskArchiveService)
                     if (is_array($attachment) && !empty($attachment['stored']) && !empty($attachment['path'])) {
                         $payload['chat'][$m]['attachments'][$a] = [
                             'name' => $attachment['name'] ?? '',

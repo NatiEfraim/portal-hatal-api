@@ -9,11 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-/**
- * What a task message and a ticket message share. A message deleted for everyone in the app arrives with
- * deleted_at, so it is kept soft deleted here and the archive shows it as a deleted message.
- * The model itself defines chat() (its task or ticket) and files().
- */
+/** Shared by task and ticket messages; one deleted in the app stays soft deleted. Models define chat() and files(). */
 trait IsChatNote
 {
     use SoftDeletes;
