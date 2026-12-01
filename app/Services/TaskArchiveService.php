@@ -7,20 +7,17 @@ use App\Enums\TaskDueDateRequestStatusEnum;
 use App\Enums\TaskHistoryKeyEnum;
 use App\Enums\TaskStatusEnum;
 use App\Models\ArchiveItem;
-use App\Models\File;
 use App\Models\Task;
 use App\Models\TaskDueDateRequest;
 use App\Models\TaskHistory;
-use App\Models\TaskNote;
 use App\Models\User;
+use App\Services\Traits\BuildsChatArchive;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Storage;
 
 /** Keeps the archive entry of a closed task, in the payload format the web archive page shows. */
 class TaskArchiveService
 {
-    private const SYSTEM = 'המערכת';
-    private const UNKNOWN_USER = 'משתמש לא מוכר';
+    use BuildsChatArchive;
 
     /** Creates or refreshes the archive entry of a task; an entry that did not change keeps its import date. */
     public function sync(Task $task): ArchiveItem
@@ -32,9 +29,7 @@ class TaskArchiveService
             'dueDateRequests' => fn ($query) => $query->orderBy('created_at')->orderBy('id'),
             'dueDateRequests.requester',
             'dueDateRequests.reviewer',
-            'notes' => fn ($query) => $query->orderBy('created_at')->orderBy('id'),
-            'notes.user',
-            'notes.files',
+            ...$this->chatRelations(),
             'histories' => fn ($query) => $query->orderBy('created_at')->orderBy('id'),
             'histories.user',
         ]);
@@ -56,18 +51,7 @@ class TaskArchiveService
                 'assignees' => $task->assignees->pluck('full_name')->filter()->values()->all(),
                 'managers' => $task->managers->pluck('full_name')->filter()->values()->all(),
                 'due_date_requests' => $task->dueDateRequests->map(fn (TaskDueDateRequest $request) => $this->dueDateRequestEntry($request))->all(),
-                'chat' => $task->notes->map(fn (TaskNote $note) => [
-                    'who' => $this->who($note->user, $note->actor_type),
-                    'at' => $note->created_at?->toIso8601String(),
-                    'text' => $note->note,
-                    'attachments' => $note->files->map(fn (File $file) => [
-                        'uuid' => $file->uuid,
-                        'name' => $file->name,
-                        'mime_type' => $file->mime_type,
-                        'path' => $file->path,
-                        'stored' => Storage::disk($file->disk)->exists($file->path),
-                    ])->all(),
-                ])->all(),
+                'chat' => $this->chatEntries($task->notes),
                 'history' => $task->histories->map(fn (TaskHistory $history) => $this->historyEntry($history, $names))->all(),
             ],
             'performed_by_name' => $this->closedBy($task),
@@ -140,18 +124,34 @@ class TaskArchiveService
                 false
             ),
             TaskHistoryKeyEnum::DUE_DATE_REQUEST_STATUS => TaskDueDateRequestStatusEnum::tryFrom((string) $value)?->displayName() ?? (string) $value,
-            TaskHistoryKeyEnum::ASSIGNEES => collect((array) $value)->map(fn ($uuid) => $names[$uuid] ?? self::UNKNOWN_USER)->implode(', '),
+            TaskHistoryKeyEnum::ASSIGNEES, TaskHistoryKeyEnum::MANAGERS, TaskHistoryKeyEnum::FINISHED_ASSIGNEES => collect((array) $value)
+                ->map(fn ($user) => $this->historyUserName($user, $names))
+                ->implode(', '),
+            TaskHistoryKeyEnum::ALLOW_ASSIGNEE_UPDATES => filter_var($value, FILTER_VALIDATE_BOOL) ? 'כן' : 'לא',
             default => is_array($value) ? implode(', ', $value) : (string) $value,
         };
     }
 
-    /** Names by uuid of the assignees mentioned in the history, which stores them as user uuids. */
+    /**
+     * A user of a history list: the export sends {uuid, personal_id, full_name}, an older export sent the uuid only.
+     * The name saved here wins, then the exported one.
+     */
+    private function historyUserName(mixed $user, array $names): string
+    {
+        $uuid = is_array($user) ? ($user['uuid'] ?? null) : $user;
+
+        return $names[$uuid] ?? (is_array($user) ? ($user['full_name'] ?? null) : null) ?? self::UNKNOWN_USER;
+    }
+
+    /** Names by uuid of the users mentioned in the history lists (assignees, managers, finished assignees). */
     private function assigneeNames(Task $task): array
     {
         $uuids = $task->histories
             ->flatMap(fn (TaskHistory $history) => collect($history->changes)
-                ->where('key', TaskHistoryKeyEnum::ASSIGNEES->value)
+                ->whereIn('key', TaskHistoryKeyEnum::userListValues())
                 ->flatMap(fn ($change) => [...(array) ($change['old_value'] ?? []), ...(array) ($change['new_value'] ?? [])]))
+            ->map(fn ($user) => is_array($user) ? ($user['uuid'] ?? null) : $user)
+            ->filter()
             ->unique()
             ->values();
 
@@ -171,14 +171,5 @@ class TaskArchiveService
         }
 
         return $closing?->user?->full_name ?? $task->creator?->full_name;
-    }
-
-    private function who(?User $user, ?TaskActorTypeEnum $actor): string
-    {
-        if ($actor === TaskActorTypeEnum::SYSTEM) {
-            return self::SYSTEM;
-        }
-
-        return $user?->full_name ?? self::UNKNOWN_USER;
     }
 }

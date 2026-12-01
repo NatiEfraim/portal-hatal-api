@@ -1,0 +1,368 @@
+{
+    "tasks": [
+        {
+            "uuid": "3d16ca05-2652-4656-99c0-72d0b041e3f5",
+            "notes": [
+                {
+                    "note": "המשימה נוצרה.",
+                    "user": {
+                        "uuid": "eecab70f-e104-4ea1-9a7b-50ee273995dc",
+                        "full_name": "ניתאי אופנהיים",
+                        "personal_id": "753215157"
+                    },
+                    "uuid": "0da9210d-ff0d-42e4-b5c9-1a724f7d858b",
+                    "files": [],
+                    "actor_type": "user",
+                    "created_at": "2026-10-28 08:45:29",
+                    "reply_to": null,
+                    "edited_at": null,
+                    "deleted_at": null,
+                    "deleted_by": null,
+                    "reactions": [],
+                    "mentions": [],
+                    "mentions_all": false
+                },
+                {
+                    "note": "@ניתאי אופנהיים הודעה עם (סוגריים) ושאלה? [לייק]",
+                    "user": {
+                        "uuid": "eecab70f-e104-4ea1-9a7b-50ee273995dc",
+                        "full_name": "ניתאי אופנהיים",
+                        "personal_id": "753215157"
+                    },
+                    "uuid": "91618cff-c718-4013-a44b-885340a4b704",
+                    "files": [],
+                    "actor_type": "user",
+                    "created_at": "2026-10-28 08:45:29",
+                    "reply_to": null,
+                    "edited_at": "2026-10-28 08:45:29",
+                    "deleted_at": null,
+                    "deleted_by": null,
+                    "reactions": [
+                        {
+                            "user": {
+                                "uuid": "eecab70f-e104-4ea1-9a7b-50ee273995dc",
+                                "full_name": "ניתאי אופנהיים",
+                                "personal_id": "753215157"
+                            },
+                            "emoji": "[לב]"
+                        },
+                        {
+                            "user": {
+                                "uuid": "eecab70f-e104-4ea1-9a7b-50ee273995dc",
+                                "full_name": "ניתאי אופנהיים",
+                                "personal_id": "753215157"
+                            },
+                            "emoji": "[וי]"
+                        }
+                    ],
+                    "mentions": [
+                        {
+                            "uuid": "eecab70f-e104-4ea1-9a7b-50ee273995dc",
+                            "full_name": "ניתאי אופנהיים",
+                            "personal_id": "753215157"
+                        }
+                    ],
+                    "mentions_all": false
+                },
+                {
+                    "note": "מצרף טיוטה ראשונה לבדיקה.",
+                    "user": {
+                        "uuid": "8ec11df2-a5ff-45c4-9276-a25630ad0260",
+                        "full_name": "שירלי לוברבוים",
+                        "personal_id": "999687086"
+                    },
+                    "uuid": "036222e1-b70d-4227-91a0-0b0660b4d1c5",
+                    "files": [
+                        {
+                            "name": "טיוטה ראשונה.pdf",
+                            "uuid": "7591efa8-c586-4448-819f-7e1184bad2ca",
+                            "mime_type": "application/pdf",
+                            "duration": null
+                        }
+                    ],
+                    "actor_type": "user",
+                    "created_at": "2026-10-28 08:45:29",
+                    "reply_to": null,
+                    "edited_at": null,
+                    "deleted_at": null,
+                    "deleted_by": null,
+                    "reactions": [],
+                    "mentions": [],
+                    "mentions_all": false
+                },
+                {
+                    "note": "המשימה הסתיימה. כל בקשות שינוי תאריך היעד הפתוחות נסגרו.",
+                    "user": {
+                        "uuid": "eecab70f-e104-4ea1-9a7b-50ee273995dc",
+                        "full_name": "ניתאי אופנהיים",
+                        "personal_id": "753215157"
+                    },
+                    "uuid": "90c91d50-d411-40aa-8335-7e901d7b41f8",
+                    "files": [],
+                    "actor_type": "user",
+                    "created_at": "2026-10-28 08:45:29",
+                    "reply_to": null,
+                    "edited_at": null,
+                    "deleted_at": null,
+                    "deleted_by": null,
+                    "reactions": [],
+                    "mentions": [],
+                    "mentions_all": false
+                },
+                {
+                    "note": null,
+                    "user": {
+                        "uuid": "eecab70f-e104-4ea1-9a7b-50ee273995dc",
+                        "full_name": "ניתאי אופנהיים",
+                        "personal_id": "753215157"
+                    },
+                    "uuid": "a1b2c3d4-0000-4000-8000-000000000001",
+                    "files": [],
+                    "actor_type": "user",
+                    "created_at": "2026-10-28 08:45:29",
+                    "reply_to": null,
+                    "edited_at": null,
+                    "deleted_at": "2026-10-28 08:45:29",
+                    "deleted_by": {
+                        "uuid": "eecab70f-e104-4ea1-9a7b-50ee273995dc",
+                        "full_name": "ניתאי אופנהיים",
+                        "personal_id": "753215157"
+                    },
+                    "reactions": [],
+                    "mentions": [],
+                    "mentions_all": false
+                },
+                {
+                    "note": "@כולם הקלטה קולית",
+                    "user": {
+                        "uuid": "eecab70f-e104-4ea1-9a7b-50ee273995dc",
+                        "full_name": "ניתאי אופנהיים",
+                        "personal_id": "753215157"
+                    },
+                    "uuid": "a1b2c3d4-0000-4000-8000-000000000002",
+                    "files": [
+                        {
+                            "name": "voice.m4a",
+                            "uuid": "a1b2c3d4-0000-4000-8000-000000000003",
+                            "mime_type": "audio/mp4",
+                            "duration": 12
+                        }
+                    ],
+                    "actor_type": "user",
+                    "created_at": "2026-10-28 08:45:29",
+                    "reply_to": null,
+                    "edited_at": null,
+                    "deleted_at": null,
+                    "deleted_by": null,
+                    "reactions": [],
+                    "mentions": [],
+                    "mentions_all": true
+                }
+            ],
+            "title": "הכנת דוח Q3 - שלב 1",
+            "due_at": "2026-11-01 00:00:00",
+            "status": "done",
+            "creator": {
+                "uuid": "eecab70f-e104-4ea1-9a7b-50ee273995dc",
+                "full_name": "ניתאי אופנהיים",
+                "personal_id": "753215157"
+            },
+            "history": [
+                {
+                    "user": {
+                        "uuid": "eecab70f-e104-4ea1-9a7b-50ee273995dc",
+                        "full_name": "ניתאי אופנהיים",
+                        "personal_id": "753215157"
+                    },
+                    "uuid": "a7595018-73a3-473a-b68e-d66e1f1cb082",
+                    "changes": [
+                        {
+                            "key": "status",
+                            "new_value": "in_progress",
+                            "old_value": null
+                        }
+                    ],
+                    "actor_type": "user",
+                    "created_at": "2026-10-28 08:45:29"
+                },
+                {
+                    "user": {
+                        "uuid": "eecab70f-e104-4ea1-9a7b-50ee273995dc",
+                        "full_name": "ניתאי אופנהיים",
+                        "personal_id": "753215157"
+                    },
+                    "uuid": "52cbdd51-9a02-4dcf-b3b7-de352fff6ccd",
+                    "changes": [
+                        {
+                            "key": "due_at",
+                            "new_value": "2026-11-01 00:00:00",
+                            "old_value": "2026-10-28 08:45:29"
+                        }
+                    ],
+                    "actor_type": "user",
+                    "created_at": "2026-10-28 08:45:29"
+                },
+                {
+                    "user": {
+                        "uuid": "8ec11df2-a5ff-45c4-9276-a25630ad0260",
+                        "full_name": "שירלי לוברבוים",
+                        "personal_id": "999687086"
+                    },
+                    "uuid": "5d0c3f2e-8b1a-4c6e-9f2d-1a7b3c4d5e60",
+                    "changes": [
+                        {
+                            "key": "finished_assignees",
+                            "new_value": [
+                                {
+                                    "uuid": "8ec11df2-a5ff-45c4-9276-a25630ad0260",
+                                    "full_name": "שירלי לוברבוים",
+                                    "personal_id": "999687086"
+                                }
+                            ],
+                            "old_value": []
+                        }
+                    ],
+                    "actor_type": "user",
+                    "created_at": "2026-10-28 08:45:29"
+                },
+                {
+                    "user": {
+                        "uuid": "eecab70f-e104-4ea1-9a7b-50ee273995dc",
+                        "full_name": "ניתאי אופנהיים",
+                        "personal_id": "753215157"
+                    },
+                    "uuid": "6e1d4a3f-9c2b-4d7f-8a3e-2b8c4d5e6f71",
+                    "changes": [
+                        {
+                            "key": "finished_assignees",
+                            "new_value": [],
+                            "old_value": [
+                                {
+                                    "uuid": "8ec11df2-a5ff-45c4-9276-a25630ad0260",
+                                    "full_name": "שירלי לוברבוים",
+                                    "personal_id": "999687086"
+                                }
+                            ]
+                        },
+                        {
+                            "key": "note",
+                            "new_value": "חסר צילום של הטופס החתום.",
+                            "old_value": null
+                        }
+                    ],
+                    "actor_type": "user",
+                    "created_at": "2026-10-28 08:45:29"
+                },
+                {
+                    "user": {
+                        "uuid": "8ec11df2-a5ff-45c4-9276-a25630ad0260",
+                        "full_name": "שירלי לוברבוים",
+                        "personal_id": "999687086"
+                    },
+                    "uuid": "7f2e5b4a-ad3c-4e8a-9b4f-3c9d5e6f7a82",
+                    "changes": [
+                        {
+                            "key": "finished_assignees",
+                            "new_value": [
+                                {
+                                    "uuid": "8ec11df2-a5ff-45c4-9276-a25630ad0260",
+                                    "full_name": "שירלי לוברבוים",
+                                    "personal_id": "999687086"
+                                }
+                            ],
+                            "old_value": []
+                        }
+                    ],
+                    "actor_type": "user",
+                    "created_at": "2026-10-28 08:45:29"
+                },
+                {
+                    "user": {
+                        "uuid": "eecab70f-e104-4ea1-9a7b-50ee273995dc",
+                        "full_name": "ניתאי אופנהיים",
+                        "personal_id": "753215157"
+                    },
+                    "uuid": "aeb2bdc1-970d-4bc8-908c-61736cf73fa7",
+                    "changes": [
+                        {
+                            "key": "status",
+                            "new_value": "done",
+                            "old_value": "in_progress"
+                        }
+                    ],
+                    "actor_type": "user",
+                    "created_at": "2026-10-28 08:45:29"
+                },
+                {
+                    "user": {
+                        "uuid": "eecab70f-e104-4ea1-9a7b-50ee273995dc",
+                        "full_name": "ניתאי אופנהיים",
+                        "personal_id": "753215157"
+                    },
+                    "uuid": "3e2abc13-cc18-4571-8030-67b7e2d47be8",
+                    "changes": [
+                        {
+                            "key": "due_date_request_status",
+                            "new_value": "cancelled",
+                            "old_value": "pending_approval"
+                        },
+                        {
+                            "key": "note",
+                            "new_value": "הבקשה נסגרה כי המשימה הושלמה.",
+                            "old_value": null
+                        }
+                    ],
+                    "actor_type": "user",
+                    "created_at": "2026-10-28 08:45:29"
+                }
+            ],
+            "managers": [
+                {
+                    "uuid": "eecab70f-e104-4ea1-9a7b-50ee273995dc",
+                    "full_name": "ניתאי אופנהיים",
+                    "personal_id": "753215157"
+                },
+                {
+                    "uuid": "0b12bd9b-64d2-465e-b2f8-8216e074b2b6",
+                    "full_name": "אוריון אשכנזי",
+                    "personal_id": "170043573"
+                }
+            ],
+            "assignees": [
+                {
+                    "uuid": "8ec11df2-a5ff-45c4-9276-a25630ad0260",
+                    "full_name": "שירלי לוברבוים",
+                    "assigned_at": "2026-10-28 08:45:29",
+                    "finished_at": "2026-10-28 08:45:29",
+                    "personal_id": "999687086"
+                }
+            ],
+            "closed_at": "2026-10-28 08:45:29",
+            "created_at": "2026-10-28 08:45:29",
+            "updated_at": "2026-10-28 08:45:29",
+            "description": "שורה ראשונה.\nשורה שנייה, סופית.",
+            "due_date_requests": [
+                {
+                    "note": "צריך עוד זמן בגלל עומס במדור.",
+                    "uuid": "06d8dab1-d770-4837-9155-d458f778c831",
+                    "status": "cancelled",
+                    "reviewer": {
+                        "uuid": "eecab70f-e104-4ea1-9a7b-50ee273995dc",
+                        "full_name": "ניתאי אופנהיים",
+                        "personal_id": "753215157"
+                    },
+                    "requester": {
+                        "uuid": "8ec11df2-a5ff-45c4-9276-a25630ad0260",
+                        "full_name": "שירלי לוברבוים",
+                        "personal_id": "999687086"
+                    },
+                    "created_at": "2026-10-28 08:45:29",
+                    "updated_at": "2026-10-28 08:45:29",
+                    "review_note": "הבקשה נסגרה כי המשימה הושלמה.",
+                    "original_due_at": "2026-11-01 00:00:00",
+                    "requested_due_at": "2026-11-08 00:00:00"
+                }
+            ]
+        }
+    ]
+}

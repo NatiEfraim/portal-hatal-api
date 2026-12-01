@@ -5,15 +5,15 @@ namespace App\Models;
 use App\Enums\FileTypeEnum;
 use App\Enums\TaskActorTypeEnum;
 use App\Models\Traits\HasUuid;
+use App\Models\Traits\IsChatNote;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 class TaskNote extends Model
 {
-    use HasUuid, SoftDeletes;
+    use HasUuid, IsChatNote;
 
     protected $fillable = ['uuid', 'task_id', 'user_id', 'note', 'actor_type'];
 
@@ -22,6 +22,12 @@ class TaskNote extends Model
     public function task(): BelongsTo
     {
         return $this->belongsTo(Task::class);
+    }
+
+    /** The task this message belongs to, under the name it shares with a ticket message. */
+    public function chat(): BelongsTo
+    {
+        return $this->task();
     }
 
     public function user(): BelongsTo

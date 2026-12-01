@@ -24,6 +24,9 @@ class ArchiveItemResource extends JsonResource
                             'name' => $attachment['name'] ?? '',
                             'url' => app(StorageService::class)->url($attachment['path']),
                             'is_image' => str_starts_with((string) ($attachment['mime_type'] ?? ''), 'image/'),
+                            'is_voice' => ($attachment['duration'] ?? null) !== null,
+                            'mime_type' => $attachment['mime_type'] ?? null,
+                            'duration' => $attachment['duration'] ?? null,
                             'size' => null,
                             'imported' => true,
                         ];
@@ -35,6 +38,9 @@ class ArchiveItemResource extends JsonResource
                         'name' => $name,
                         'url' => $file?->url(),
                         'is_image' => $file ? $file->isImage() : (bool) preg_match('/\.(jpe?g|png|gif|webp|heic|bmp)$/i', $name),
+                        'is_voice' => is_array($attachment) && ($attachment['duration'] ?? null) !== null,
+                        'mime_type' => is_array($attachment) ? ($attachment['mime_type'] ?? null) : null,
+                        'duration' => is_array($attachment) ? ($attachment['duration'] ?? null) : null,
                         'size' => $file?->size,
                         'imported' => (bool) $file,
                     ];

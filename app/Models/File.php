@@ -17,7 +17,10 @@ class File extends Model
         'name',
         'mime_type',
         'type',
+        'duration',
     ];
+
+    protected $casts = ['duration' => 'integer'];
 
     protected static function boot(): void
     {
@@ -30,8 +33,9 @@ class File extends Model
         });
     }
 
+    /** The message the file was sent in, also when that message was deleted for everyone. */
     public function fileable(): MorphTo
     {
-        return $this->morphTo();
+        return $this->morphTo()->withTrashed();
     }
 }

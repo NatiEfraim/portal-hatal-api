@@ -7,12 +7,16 @@ use App\Enums\HttpStatusEnum;
 use App\Enums\ImportedFilePrefixEnum;
 use App\Enums\TaskActorTypeEnum;
 use App\Enums\TaskStatusEnum;
+use App\Enums\TicketStatusEnum;
 use App\Models\File;
 use App\Models\Task;
 use App\Models\TaskDueDateRequest;
 use App\Models\TaskHistory;
 use App\Models\TaskNote;
+use App\Models\Ticket;
+use App\Models\TicketNote;
 use App\Models\User;
+use App\Services\Traits\ImportsChatNotes;
 use Aws\Exception\AwsException;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
@@ -22,11 +26,16 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
+/** Imports the app's exports: the tasks JSON, the tickets JSON and the files sent in their chats. */
 class TaskImportService
 {
-    private const EXPORT_TIMEZONE = 'UTC';
+    use ImportsChatNotes;
 
     private const FOLDER_PLACEHOLDER = '.keep';
+
+    /** The list a JSON export holds, which tells a tasks export from a tickets export (their file names look the same). */
+    private const TASKS = 'tasks';
+    private const TICKETS = 'tickets';
 
     /** @var array<string, User> by personal_id */
     private array $users = [];
@@ -39,9 +48,13 @@ class TaskImportService
     /** @var array<int, array> ZIPs unpacked in this run */
     private array $extracted = [];
 
-    public function __construct(private StorageService $StorageService, private TaskArchiveService $TaskArchiveService) {}
+    public function __construct(
+        private StorageService $StorageService,
+        private TaskArchiveService $TaskArchiveService,
+        private TicketArchiveService $TicketArchiveService,
+    ) {}
 
-    /** Imports the tasks JSON and attachments waiting in the bucket, then moves them to the loaded folders. */
+    /** Imports the tasks / tickets JSON and attachments waiting in the bucket, then moves them to the loaded folders. */
     public function importFromBucket()
     {
         try {
@@ -68,10 +81,11 @@ class TaskImportService
                     'row' => $error['task'] ?? basename($file['file']),
                     'message' => $error['message'],
                 ]))->values()->all(),
-                'files' => $files->map(fn ($file) => collect($file)->except('task_uuids')->all())->all(),
+                'files' => $files->map(fn ($file) => collect($file)->except(['task_uuids', 'ticket_uuids'])->all())->all(),
                 'linked' => $linked,
                 'extracted' => $this->extracted,
                 'tasks' => $this->summary($files->pluck('task_uuids')->flatten()->unique()->all()),
+                'tickets' => $this->ticketSummary($files->pluck('ticket_uuids')->flatten()->unique()->all()),
             ];
         } catch (\Exception $e) {
             Log::error($this->reason($e));
@@ -79,7 +93,7 @@ class TaskImportService
         }
     }
 
-    /** Puts an uploaded tasks export in the import folder of the bucket, then imports the folder. */
+    /** Puts an uploaded tasks or tickets export in the import folder of the bucket, then imports the folder. */
     public function importUpload(UploadedFile $upload)
     {
         try {
@@ -117,33 +131,44 @@ class TaskImportService
             return 0;
         }
 
-        $tasks = [];
-        $files = File::where('type', FileTypeEnum::TASK_NOTE_FILE->value)
-            ->where('fileable_type', TaskNote::class)
+        $chats = [];
+        $files = File::whereIn('type', [FileTypeEnum::TASK_NOTE_FILE->value, FileTypeEnum::TICKET_NOTE_FILE->value])
             ->whereIn('uuid', array_keys($this->stagedFiles))
-            ->with('fileable.task')
+            ->with('fileable')
             ->get();
 
         foreach ($files as $file) {
             $note = $file->fileable;
-            if (!$note?->task) {
+            $chat = $note?->chat;
+            if (!$chat) {
                 continue;
             }
             DB::transaction(fn () => $this->importNoteFile($note, [
                 'uuid' => $file->uuid,
                 'name' => $file->name,
                 'mime_type' => $file->mime_type,
-            ]));
-            $tasks[$note->task->id] = $note->task;
+                'duration' => $file->duration,
+            ], FileTypeEnum::from($file->type)));
+            $chats[$chat::class . ':' . $chat->id] = $chat;
         }
 
-        foreach ($tasks as $task) {
-            if ($task->status->isFinal()) {
-                $this->TaskArchiveService->sync($task);
-            }
+        foreach ($chats as $chat) {
+            $this->syncArchive($chat);
         }
 
         return $this->attachments['stored'];
+    }
+
+    /** Refreshes the archive entry of a closed task or a closed ticket; an open one has no entry. */
+    private function syncArchive(Task|Ticket $chat): void
+    {
+        if ($chat instanceof Task && $chat->status->isFinal()) {
+            $this->TaskArchiveService->sync($chat);
+        }
+
+        if ($chat instanceof Ticket && $chat->status === TicketStatusEnum::CLOSED) {
+            $this->TicketArchiveService->sync($chat);
+        }
     }
 
     public function jsonsFolder(): string
@@ -201,31 +226,35 @@ class TaskImportService
         return $target;
     }
 
-    /** Imports the tasks of one JSON; the file is backed up to loaded-jsons only when all its tasks were loaded. */
+    /** Imports the tasks or the tickets of one JSON; the file is backed up to loaded-jsons only when all its rows were loaded. */
     private function importFile(string $path): array
     {
-        $result = ['file' => $path, 'created' => 0, 'updated' => 0, 'failed' => 0, 'errors' => [], 'task_uuids' => [], 'backup' => null];
+        $result = ['file' => $path, 'kind' => null, 'created' => 0, 'updated' => 0, 'failed' => 0, 'errors' => [], 'task_uuids' => [], 'ticket_uuids' => [], 'backup' => null];
         $this->attachments = ['stored' => 0, 'missing' => []];
 
-        $tasks = json_decode($this->StorageService->disk()->get($path), true)['tasks'] ?? null;
-        if (!is_array($tasks)) {
-            $result['errors'][] = ['task' => null, 'message' => 'the file is not a tasks export (missing "tasks" list)'];
+        $document = json_decode($this->StorageService->disk()->get($path), true);
+        $kind = collect([self::TASKS, self::TICKETS])->first(fn ($kind) => is_array($document[$kind] ?? null));
+        if (!$kind) {
+            $result['errors'][] = ['task' => null, 'message' => 'the file is not a tasks or tickets export (missing "tasks" / "tickets" list)'];
             return $result;
         }
 
-        foreach ($tasks as $index => $task) {
+        $result['kind'] = $kind;
+        $isTasks = $kind === self::TASKS;
+
+        foreach ($document[$kind] as $index => $row) {
             try {
-                $validator = Validator::make(is_array($task) ? $task : [], $this->rules());
+                $validator = Validator::make(is_array($row) ? $row : [], $isTasks ? $this->rules() : $this->ticketRules());
                 if ($validator->fails()) {
                     throw new \InvalidArgumentException($validator->errors()->first());
                 }
 
-                $result[$this->importTask($task)]++;
-                $result['task_uuids'][] = $task['uuid'];
-            } catch (\Exception $e) {
+                $result[$isTasks ? $this->importTask($row) : $this->importTicket($row)]++;
+                $result[$isTasks ? 'task_uuids' : 'ticket_uuids'][] = $row['uuid'];
+            } catch (\Throwable $e) {
                 $result['failed']++;
-                $result['errors'][] = ['task' => $task['uuid'] ?? "#" . ($index + 1), 'message' => $this->reason($e)];
-                Log::error("task import failed ({$path}): " . $this->reason($e));
+                $result['errors'][] = ['task' => $row['uuid'] ?? "#" . ($index + 1), 'message' => $this->reason($e)];
+                Log::error("{$kind} import failed ({$path}): " . $this->reason($e));
             }
         }
 
@@ -285,21 +314,7 @@ class TaskImportService
                 ]);
             }
 
-            foreach ($data['notes'] ?? [] as $noteData) {
-                $note = TaskNote::withTrashed()->firstOrNew(['uuid' => $noteData['uuid']]);
-                $this->saveAsIs($note, [
-                    'task_id' => $task->id,
-                    'user_id' => $this->user($noteData['user'] ?? null)?->id,
-                    'note' => $noteData['note'] ?? '',
-                    'actor_type' => $noteData['actor_type'],
-                    'created_at' => $this->time($noteData['created_at'] ?? null) ?? $task->created_at,
-                    'updated_at' => $this->time($noteData['created_at'] ?? null) ?? $task->created_at,
-                ]);
-
-                foreach ($noteData['files'] ?? [] as $fileData) {
-                    $this->importNoteFile($note, $fileData);
-                }
-            }
+            $this->importNotes($task, $data['notes'] ?? [], TaskNote::class, 'task_id', FileTypeEnum::TASK_NOTE_FILE);
 
             foreach ($data['history'] ?? [] as $historyData) {
                 $history = TaskHistory::firstOrNew(['uuid' => $historyData['uuid']]);
@@ -321,8 +336,37 @@ class TaskImportService
         });
     }
 
-    /** Links an attachment to its note: moves it from import-files to loaded-files, or reports it missing for a later import. */
-    private function importNoteFile(TaskNote $note, array $data): void
+    /** Saves one ticket with its chat; returns 'created' or 'updated'. Every export is the full ticket, so it replaces the one saved before. */
+    private function importTicket(array $data): string
+    {
+        $this->users = [];
+
+        return DB::transaction(function () use ($data) {
+            $ticket = Ticket::firstOrNew(['uuid' => $data['uuid']]);
+            $status = $ticket->exists ? 'updated' : 'created';
+
+            $this->saveAsIs($ticket, [
+                'serial_number' => $data['serial_number'] ?? null,
+                'user_id' => $this->user($data['user'] ?? null)?->id,
+                'status' => $data['status'],
+                'closed_at' => $this->time($data['closed_at'] ?? null),
+                'created_at' => $this->time($data['created_at'] ?? null) ?? now(),
+                'updated_at' => $this->time($data['updated_at'] ?? null) ?? now(),
+            ]);
+
+            $this->importNotes($ticket, $data['notes'] ?? [], TicketNote::class, 'ticket_id', FileTypeEnum::TICKET_NOTE_FILE);
+
+            $this->syncArchive($ticket);
+
+            return $status;
+        });
+    }
+
+    /**
+     * Links an attachment (image, PDF, voice recording...) to its message: moves it from import-files to loaded-files,
+     * or reports it missing for a later import.
+     */
+    private function importNoteFile(TaskNote|TicketNote $note, array $data, FileTypeEnum $type): void
     {
         $disk = $this->StorageService->disk();
         $file = File::firstOrNew(['uuid' => $data['uuid']]);
@@ -340,13 +384,14 @@ class TaskImportService
 
         $file->forceFill([
             'uuid' => $data['uuid'],
-            'fileable_type' => TaskNote::class,
+            'fileable_type' => $note->getMorphClass(),
             'fileable_id' => $note->id,
             'disk' => $this->StorageService->diskName(),
             'path' => $path,
             'name' => $data['name'],
             'mime_type' => $mimeType,
-            'type' => FileTypeEnum::TASK_NOTE_FILE->value,
+            'type' => $type->value,
+            'duration' => $data['duration'] ?? null,
         ])->save();
 
         if ($stored) {
@@ -484,7 +529,7 @@ class TaskImportService
 
     private function time(?string $value): ?Carbon
     {
-        return $value ? Carbon::parse($value, self::EXPORT_TIMEZONE)->setTimezone(config('app.timezone')) : null;
+        return $value ? Carbon::parse($value, config('archive.export_timezone', 'UTC'))->setTimezone(config('app.timezone')) : null;
     }
 
     /** Saves a model keeping the timestamps from the export instead of the import time. */
@@ -521,6 +566,27 @@ class TaskImportService
             ->all();
     }
 
+    private function ticketSummary(array $ticketUuids): array
+    {
+        return Ticket::whereIn('uuid', $ticketUuids)
+            ->with('user')
+            ->withCount(['notes' => fn ($query) => $query->withTrashed()])
+            ->orderBy('created_at')
+            ->get()
+            ->map(fn (Ticket $ticket) => [
+                'uuid' => $ticket->uuid,
+                'serial_number' => $ticket->serial_number,
+                'status' => $ticket->status->displayName(),
+                'closed_at' => $ticket->closed_at?->toDateTimeString(),
+                'user' => $ticket->user?->full_name,
+                'notes' => $ticket->notes_count,
+                'files' => File::where('fileable_type', (new TicketNote())->getMorphClass())
+                    ->whereIn('fileable_id', $ticket->notes()->withTrashed()->select('id'))
+                    ->count(),
+            ])
+            ->all();
+    }
+
     private function rules(): array
     {
         $actorTypes = Rule::enum(TaskActorTypeEnum::class);
@@ -553,19 +619,58 @@ class TaskImportService
             'due_date_requests.*.reviewer.personal_id' => ['nullable', 'string'],
             'due_date_requests.*.created_at' => ['nullable', 'date'],
             'due_date_requests.*.updated_at' => ['nullable', 'date'],
-            'notes' => ['nullable', 'array'],
-            'notes.*.uuid' => ['required', 'uuid'],
-            'notes.*.note' => ['nullable', 'string'],
-            'notes.*.actor_type' => ['required', $actorTypes],
-            'notes.*.created_at' => ['nullable', 'date'],
-            'notes.*.files' => ['nullable', 'array'],
-            'notes.*.files.*.uuid' => ['required', 'uuid'],
-            'notes.*.files.*.name' => ['required', 'string', 'max:255'],
+            ...$this->noteRules(),
             'history' => ['nullable', 'array'],
             'history.*.uuid' => ['required', 'uuid'],
             'history.*.actor_type' => ['required', $actorTypes],
             'history.*.changes' => ['present', 'array'],
             'history.*.created_at' => ['nullable', 'date'],
+        ];
+    }
+
+    private function ticketRules(): array
+    {
+        return [
+            'uuid' => ['required', 'uuid'],
+            'serial_number' => ['nullable', 'string', 'max:255'],
+            'status' => ['required', Rule::enum(TicketStatusEnum::class)],
+            'closed_at' => ['nullable', 'date'],
+            'created_at' => ['nullable', 'date'],
+            'updated_at' => ['nullable', 'date'],
+            'user' => ['nullable', 'array'],
+            'user.personal_id' => ['nullable', 'string'],
+            ...$this->noteRules(),
+        ];
+    }
+
+    /** The chat messages, the same in a task and in a ticket. */
+    private function noteRules(): array
+    {
+        return [
+            'notes' => ['nullable', 'array'],
+            'notes.*.uuid' => ['required', 'uuid'],
+            'notes.*.note' => ['nullable', 'string'],
+            'notes.*.actor_type' => ['required', Rule::enum(TaskActorTypeEnum::class)],
+            'notes.*.user' => ['nullable', 'array'],
+            'notes.*.user.personal_id' => ['nullable', 'string'],
+            'notes.*.reply_to' => ['nullable', 'uuid'],
+            'notes.*.edited_at' => ['nullable', 'date'],
+            'notes.*.deleted_at' => ['nullable', 'date'],
+            'notes.*.deleted_by' => ['nullable', 'array'],
+            'notes.*.deleted_by.personal_id' => ['nullable', 'string'],
+            'notes.*.reactions' => ['nullable', 'array'],
+            'notes.*.reactions.*.emoji' => ['required', 'string', 'max:255'],
+            'notes.*.reactions.*.user' => ['nullable', 'array'],
+            'notes.*.reactions.*.user.personal_id' => ['nullable', 'string'],
+            'notes.*.mentions' => ['nullable', 'array'],
+            'notes.*.mentions.*.personal_id' => ['nullable', 'string'],
+            'notes.*.mentions_all' => ['nullable', 'boolean'],
+            'notes.*.files' => ['nullable', 'array'],
+            'notes.*.files.*.uuid' => ['required', 'uuid'],
+            'notes.*.files.*.name' => ['required', 'string', 'max:255'],
+            'notes.*.files.*.mime_type' => ['nullable', 'string', 'max:255'],
+            'notes.*.files.*.duration' => ['nullable', 'integer', 'min:0'],
+            'notes.*.created_at' => ['nullable', 'date'],
         ];
     }
 }

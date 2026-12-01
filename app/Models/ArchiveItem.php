@@ -20,12 +20,12 @@ class ArchiveItem extends Model
     public const WEB_TYPES = ['website', 'header_icon', 'admin'];
 
     public const TYPES = [
-        'task', 'post', 'announcement', 'info', 'category', 'user',
+        'task', 'ticket', 'post', 'announcement', 'info', 'category', 'user',
         'website', 'header_icon', 'admin',
     ];
 
     /** Types that can arrive in the monthly import from the app. */
-    public const APP_TYPES = ['task', 'post', 'announcement', 'info', 'category', 'user'];
+    public const APP_TYPES = ['task', 'ticket', 'post', 'announcement', 'info', 'category', 'user'];
 
     protected static function boot()
     {

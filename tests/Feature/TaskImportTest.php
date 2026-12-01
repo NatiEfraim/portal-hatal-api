@@ -311,6 +311,9 @@ class TaskImportTest extends TestCase
             'name' => '17.jpg',
             'url' => "https://minio.test/{$stored}?signed",
             'is_image' => true,
+            'is_voice' => false,
+            'mime_type' => 'image/jpeg',
+            'duration' => null,
             'size' => null,
             'imported' => true,
         ], $attachment, 'a link to the stored file, without the internal path');

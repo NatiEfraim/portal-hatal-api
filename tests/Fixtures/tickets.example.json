@@ -1,0 +1,211 @@
+{
+    "tickets": [
+        {
+            "user": {
+                "uuid": "db7edd28-5f1b-4909-86c4-5e23570a4fb2",
+                "full_name": "יזהר קנייבסקי",
+                "personal_id": "474977860"
+            },
+            "uuid": "fffbb840-ff69-4953-90b7-593c4114f24f",
+            "serial_number": "PH120",
+            "notes": [
+                {
+                    "note": "הפנייה נפתחה",
+                    "user": null,
+                    "uuid": "dec2dd11-b382-43db-9d59-1e904d17a07b",
+                    "files": [],
+                    "actor_type": "system",
+                    "created_at": "2026-11-19 13:31:48",
+                    "reply_to": null,
+                    "edited_at": null,
+                    "deleted_at": null,
+                    "deleted_by": null,
+                    "reactions": [],
+                    "mentions": [],
+                    "mentions_all": false
+                },
+                {
+                    "note": "@יזהר קנייבסקי שלום, יש לי שאלה (בדיקה)? [לייק]",
+                    "user": {
+                        "uuid": "db7edd28-5f1b-4909-86c4-5e23570a4fb2",
+                        "full_name": "יזהר קנייבסקי",
+                        "personal_id": "474977860"
+                    },
+                    "uuid": "3d2f9409-4bb4-4838-a691-7f05004226b2",
+                    "files": [],
+                    "actor_type": "user",
+                    "created_at": "2026-11-19 13:31:48",
+                    "reply_to": null,
+                    "edited_at": "2026-11-19 13:31:48",
+                    "deleted_at": null,
+                    "deleted_by": null,
+                    "reactions": [
+                        {
+                            "user": {
+                                "uuid": "82ee43ba-65e5-464f-8059-196d3a5352a2",
+                                "personal_id": "8123456",
+                                "full_name": "ישראל ישראלי"
+                            },
+                            "emoji": "[לב]"
+                        },
+                        {
+                            "user": {
+                                "uuid": "db7edd28-5f1b-4909-86c4-5e23570a4fb2",
+                                "full_name": "יזהר קנייבסקי",
+                                "personal_id": "474977860"
+                            },
+                            "emoji": "[וי]"
+                        }
+                    ],
+                    "mentions": [
+                        {
+                            "uuid": "db7edd28-5f1b-4909-86c4-5e23570a4fb2",
+                            "full_name": "יזהר קנייבסקי",
+                            "personal_id": "474977860"
+                        }
+                    ],
+                    "mentions_all": false
+                },
+                {
+                    "note": "תשובה מהתמיכה",
+                    "user": {
+                        "uuid": "82ee43ba-65e5-464f-8059-196d3a5352a2",
+                        "personal_id": "8123456",
+                        "full_name": "ישראל ישראלי"
+                    },
+                    "uuid": "14a5d55c-ef29-4924-9e2c-669748193abc",
+                    "files": [],
+                    "actor_type": "user",
+                    "created_at": "2026-11-19 13:31:48",
+                    "reply_to": null,
+                    "edited_at": null,
+                    "deleted_at": null,
+                    "deleted_by": null,
+                    "reactions": [],
+                    "mentions": [],
+                    "mentions_all": false
+                },
+                {
+                    "note": "הפנייה נסגרה",
+                    "user": null,
+                    "uuid": "ca3766fe-632b-4f29-b427-22232563387b",
+                    "files": [],
+                    "actor_type": "system",
+                    "created_at": "2026-11-19 13:31:48",
+                    "reply_to": null,
+                    "edited_at": null,
+                    "deleted_at": null,
+                    "deleted_by": null,
+                    "reactions": [],
+                    "mentions": [],
+                    "mentions_all": false
+                },
+                {
+                    "note": "הפנייה נפתחה מחדש",
+                    "user": null,
+                    "uuid": "566d9f7d-de20-4028-bca9-83ae568ddf0a",
+                    "files": [],
+                    "actor_type": "system",
+                    "created_at": "2026-11-19 13:31:48",
+                    "reply_to": null,
+                    "edited_at": null,
+                    "deleted_at": null,
+                    "deleted_by": null,
+                    "reactions": [],
+                    "mentions": [],
+                    "mentions_all": false
+                },
+                {
+                    "note": "הפנייה נסגרה",
+                    "user": null,
+                    "uuid": "d81d1122-dd38-4a85-bc9a-cfb51b1c68e7",
+                    "files": [],
+                    "actor_type": "system",
+                    "created_at": "2026-11-19 13:31:48",
+                    "reply_to": null,
+                    "edited_at": null,
+                    "deleted_at": null,
+                    "deleted_by": null,
+                    "reactions": [],
+                    "mentions": [],
+                    "mentions_all": false
+                },
+                {
+                    "note": "@כולם הקלטה קולית",
+                    "user": {
+                        "uuid": "db7edd28-5f1b-4909-86c4-5e23570a4fb2",
+                        "full_name": "יזהר קנייבסקי",
+                        "personal_id": "474977860"
+                    },
+                    "uuid": "a1b2c3d4-0000-4000-8000-000000000002",
+                    "files": [
+                        {
+                            "name": "voice.m4a",
+                            "uuid": "a1b2c3d4-0000-4000-8000-000000000003",
+                            "mime_type": "audio/mp4",
+                            "duration": 12
+                        }
+                    ],
+                    "actor_type": "user",
+                    "created_at": "2026-11-19 13:31:48",
+                    "reply_to": null,
+                    "edited_at": null,
+                    "deleted_at": null,
+                    "deleted_by": null,
+                    "reactions": [],
+                    "mentions": [],
+                    "mentions_all": true
+                }
+            ],
+            "status": "closed",
+            "closed_at": "2026-11-19 13:31:48",
+            "created_at": "2026-11-19 13:31:48",
+            "updated_at": "2026-11-19 13:31:48"
+        },
+        {
+            "user": {
+                "uuid": "37953c2d-0ffd-4f5b-a5a2-1053d0c71e0f",
+                "full_name": "נופר הוטנר",
+                "personal_id": "291315169"
+            },
+            "uuid": "5e1c187d-5fbb-4e86-8ed6-c971547c6a1a",
+            "serial_number": "PH121",
+            "notes": [
+                {
+                    "note": "הפנייה נפתחה",
+                    "user": null,
+                    "uuid": "63745a37-2e90-4b11-a9a3-771e459de6b1",
+                    "files": [],
+                    "actor_type": "system",
+                    "created_at": "2026-11-19 13:31:54",
+                    "reply_to": null,
+                    "edited_at": null,
+                    "deleted_at": null,
+                    "deleted_by": null,
+                    "reactions": [],
+                    "mentions": [],
+                    "mentions_all": false
+                },
+                {
+                    "note": "הפנייה נסגרה מכיוון שהמשתמש הוסר מהמערכת",
+                    "user": null,
+                    "uuid": "2807c2fe-da9c-43ee-8350-50876af68642",
+                    "files": [],
+                    "actor_type": "system",
+                    "created_at": "2026-11-19 13:31:54",
+                    "reply_to": null,
+                    "edited_at": null,
+                    "deleted_at": null,
+                    "deleted_by": null,
+                    "reactions": [],
+                    "mentions": [],
+                    "mentions_all": false
+                }
+            ],
+            "status": "closed",
+            "closed_at": "2026-11-19 13:31:54",
+            "created_at": "2026-11-19 13:31:54",
+            "updated_at": "2026-11-19 13:31:54"
+        }
+    ]
+}

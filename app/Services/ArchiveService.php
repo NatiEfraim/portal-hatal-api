@@ -137,7 +137,7 @@ class ArchiveService
             if (!is_array($decoded)) {
                 return HttpStatusEnum::INVALID;
             }
-            if (is_array($decoded['tasks'] ?? null)) {
+            if (is_array($decoded['tasks'] ?? null) || is_array($decoded['tickets'] ?? null)) {
                 return $this->TaskImportService->importUpload($file);
             }
             $rows = array_is_list($decoded) ? $decoded : ($decoded['items'] ?? null);
