@@ -191,6 +191,11 @@ class TaskImportService
         return trim(config('filesystems.loaded_files_dir', 'loaded-files'), '/');
     }
 
+    private function rejectedJsonsFolder(): string
+    {
+        return trim(config('filesystems.rejected_jsons_dir', 'rejected-jsons'), '/');
+    }
+
     /** Creates the four import folders; each keeps a placeholder file because an empty S3 / MinIO folder vanishes. */
     private function ensureFolders(): void
     {
@@ -226,16 +231,29 @@ class TaskImportService
         return $target;
     }
 
-    /** Imports the tasks or the tickets of one JSON; the file is backed up to loaded-jsons only when all its rows were loaded. */
+    /** Moves a JSON that can never be imported to rejected-jsons, so later runs do not read it again; null when the move failed. */
+    private function reject(string $path): ?string
+    {
+        try {
+            return $this->backup($path, $this->rejectedJsonsFolder());
+        } catch (\Throwable $e) {
+            Log::error("moving {$path} to " . $this->rejectedJsonsFolder() . ' failed: ' . $this->reason($e));
+            return null;
+        }
+    }
+
+    /** Imports one tasks / tickets JSON; moved to loaded-jsons when every row loaded, to rejected-jsons when it is no export. */
     private function importFile(string $path): array
     {
-        $result = ['file' => $path, 'kind' => null, 'created' => 0, 'updated' => 0, 'failed' => 0, 'errors' => [], 'task_uuids' => [], 'ticket_uuids' => [], 'backup' => null];
+        $result = ['file' => $path, 'kind' => null, 'created' => 0, 'updated' => 0, 'failed' => 0, 'errors' => [], 'task_uuids' => [], 'ticket_uuids' => [], 'backup' => null, 'rejected' => null];
         $this->attachments = ['stored' => 0, 'missing' => []];
 
         $document = json_decode($this->StorageService->disk()->get($path), true);
         $kind = collect([self::TASKS, self::TICKETS])->first(fn ($kind) => is_array($document[$kind] ?? null));
         if (!$kind) {
-            $result['errors'][] = ['task' => null, 'message' => 'the file is not a tasks or tickets export (missing "tasks" / "tickets" list)'];
+            $result['rejected'] = $this->reject($path);
+            $result['errors'][] = ['task' => null, 'message' => 'the file is not a tasks or tickets export (missing "tasks" / "tickets" list)'
+                . ($result['rejected'] ? ', moved to ' . $this->rejectedJsonsFolder() : '')];
             return $result;
         }
 

@@ -24,7 +24,6 @@ class RunAllCommands extends Command
             ]);
         }
         $this->call('optimize:clear');
-        $this->call('serve');
     }
 
     private function hasPersonalAccessClient(): bool

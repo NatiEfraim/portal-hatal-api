@@ -489,6 +489,28 @@ class TaskImportTest extends TestCase
         $this->assertTrue(Storage::disk('minio')->exists('import-jsons/.keep'), 'the folder stays after its file was loaded');
     }
 
+    public function test_a_json_that_is_not_an_export_is_moved_to_rejected_jsons_and_not_read_again(): void
+    {
+        $ftpName = 'PrtlHatal_aaaaaaaa-0000-4000-8000-0000000000aa_2026-11-01_11_26_15.json';
+        Storage::disk('minio')->put("import-jsons/{$ftpName}", json_encode(['users' => []]));
+        Storage::disk('minio')->put('import-jsons/broken.json', '{"tasks": [');
+        $this->upload([$this->task()]);
+
+        $this->getJson(self::URL)
+            ->assertOk()
+            ->assertJsonPath('data.imported', 1)
+            ->assertJsonPath('data.errors.0.row', $ftpName)
+            ->assertJsonPath('data.errors.0.message', 'the file is not a tasks or tickets export (missing "tasks" / "tickets" list), moved to rejected-jsons')
+            ->assertJsonPath('data.errors.1.row', 'broken.json');
+
+        $this->assertSame([], $this->filesIn('import-jsons'));
+        $rejected = $this->filesIn('rejected-jsons');
+        $this->assertCount(2, $rejected);
+        $this->assertContains("rejected-jsons/{$ftpName}", $rejected, 'a file named with its uuid keeps its name');
+
+        $this->getJson(self::URL)->assertNotFound();
+    }
+
     public function test_the_testing_endpoint_runs_without_login(): void
     {
         $this->upload([$this->task()]);
@@ -715,6 +737,30 @@ class TaskImportTest extends TestCase
         $this->assertSame([], $this->filesIn('import-jsons'));
         $this->assertCount(1, $this->filesIn('loaded-jsons'));
         $this->assertCount(1, $this->filesIn('loaded-files/zips'));
+    }
+
+    public function test_a_json_that_cannot_be_moved_to_rejected_jsons_stays_and_the_import_goes_on(): void
+    {
+        $root = storage_path('framework/testing/disks/minio-no-rejected');
+        $this->useDiskAdapter(new class($root) extends LocalFilesystemAdapter {
+            public function writeStream(string $path, $contents, Config $config): void
+            {
+                if (str_starts_with($path, 'rejected-jsons/')) {
+                    throw UnableToWriteFile::atLocation($path, 'refused');
+                }
+                parent::writeStream($path, $contents, $config);
+            }
+        }, $root);
+
+        Storage::disk('minio')->put('import-jsons/users.json', json_encode(['users' => []]));
+        $this->upload([$this->task()]);
+
+        $this->getJson(self::URL)
+            ->assertOk()
+            ->assertJsonPath('data.imported', 1)
+            ->assertJsonPath('data.errors.0.message', 'the file is not a tasks or tickets export (missing "tasks" / "tickets" list)');
+
+        $this->assertSame(['import-jsons/users.json'], $this->filesIn('import-jsons'));
     }
 
     public function test_a_refused_upload_reports_the_s3_reason_and_keeps_the_json_for_a_retry(): void

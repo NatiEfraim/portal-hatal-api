@@ -78,4 +78,5 @@ return [
     'import_files_dir' => env('IMPORT_FILES_DIR', 'import-files'),
     'loaded_jsons_dir' => env('LOADED_JSONS_DIR', 'loaded-jsons'),
     'loaded_files_dir' => env('LOADED_FILES_DIR', 'loaded-files'),
+    'rejected_jsons_dir' => env('REJECTED_JSONS_DIR', 'rejected-jsons'),
 ];
